@@ -1,8 +1,8 @@
 AUTOMAKE_OPTIONS = subdir-objects
 
-lib_LTLIBRARIES = libcobs.la
+lib_LTLIBRARIES = libcobs_engine.la
 
-libcobs_la_SOURCES = \
+libcobs_engine_la_SOURCES = \
 	cobs_engine.c
 
 include_HEADERS = \
@@ -13,5 +13,5 @@ bin_PROGRAMS = cobs
 cobs_SOURCES = \
 	cobs.c
 
-cobs_LDADD = libcobs.la
+cobs_LDADD = libcobs_engine.la
 

@@ -1,5 +1,4 @@
-#SUBDIRS = src @UNIT_TEST_SUBDIR@
-SUBDIRS = src
+SUBDIRS = src @UNIT_TEST_SUBDIR@
 dist_doc_DATA = README.md
 
 ACLOCAL_AMFLAGS = -I m4
@@ -8,7 +7,7 @@ clean-local:
 	rm -rf doc
 
 wipe: maintainer-clean
-	-rm -f *.in~
+	-rm -f *~
 	-rm -f aclocal.m4 ar-lib compile config.guess config.h.in config.sub configure depcomp install-sh ltmain.sh missing
 	-rm -rf m4/ doc/
 	-find . -type f -name Makefile.in -delete
