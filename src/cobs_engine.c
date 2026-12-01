@@ -12,7 +12,7 @@ struct cobs_encoder_handle {
 };
 
 struct cobs_encoder_handle *cobs_encoder_open(bool packetize, cobs_encoder_egest_callback egest, void *context) {
-    struct cobs_encoder_handle handle = { .packetize=packetize, .egest=egest, .context=context, };
+    struct cobs_encoder_handle handle = { .packetize=packetize, .egest=egest, .context=context, .flip=true, };
     handle.buf[0] = 0;
     struct cobs_encoder_handle *answer = malloc(sizeof(handle));
     if (!answer) return NULL;

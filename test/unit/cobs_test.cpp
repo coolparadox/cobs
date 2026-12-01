@@ -27,6 +27,8 @@ void encoder_egest(void *data, const uint8_t *buf, size_t len) {
 
 void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t encoded_len) {
     {
+        CHECK(encoded_len > 0);
+        CHECK_EQUAL(0x00, encoded[encoded_len - 1]);
         struct encoder_context ctx = { .len=0 };
         COBS_ENC *encoder = cobs_encoder_open(true, encoder_egest, &ctx);
         cobs_encoder_ingest(encoder, unencoded, unencoded_len);
@@ -34,6 +36,21 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
         CHECK_EQUAL(encoded_len, ctx.len);
         MEMCMP_EQUAL(encoded, ctx.egested, encoded_len);
     }
+    {
+        struct encoder_context ctx = { .len=0 };
+        COBS_ENC *encoder = cobs_encoder_open(false, encoder_egest, &ctx);
+        cobs_encoder_ingest(encoder, unencoded, unencoded_len);
+        cobs_encoder_close(encoder);
+        CHECK_EQUAL(encoded_len - 1, ctx.len);
+        MEMCMP_EQUAL(encoded, ctx.egested, encoded_len - 1);
+    }
+}
+
+TEST(CobsEngine, NullInput)
+{
+    uint8_t unencoded[] = { };
+    uint8_t encoded[] = { 0x00 };
+    check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
 }
 
 TEST(CobsEngine, WikipediaExample1)
