@@ -15,9 +15,9 @@ AC_LANG([C++])
 AC_MSG_CHECKING([whether to build unit tests])
 AC_ARG_ENABLE(
     [check],
-    [AS_HELP_STRING([--enable-check], [build unit tests [default=yes]])],
+    [AS_HELP_STRING([--enable-check], [Build unit tests [default=no]])],
     [ac_enable_check=$enableval],
-    [ac_enable_check=yes]
+    [ac_enable_check=no]
 )
 AC_MSG_RESULT([$ac_enable_check])
 
@@ -29,17 +29,18 @@ AS_VAR_IF([ac_enable_check], [yes], [
 
 AS_VAR_IF([test_wanted], [yes], [
 
+    AC_CHECK_HEADER([CppUTest/TestHarness.h], [], [
+        AC_MSG_ERROR([tests require CppUTest])
+    ])
+
     AC_CHECK_HEADER([CppUTest/CommandLineTestRunner.h], [], [
         AC_MSG_ERROR([tests require CppUTest])
     ])
 
-    AC_CHECK_HEADER([CppUTest/Utest.h], [], [
+    AC_CHECK_HEADER([CppUTest/MemoryLeakDetectorMallocMacros.h], [], [
         AC_MSG_ERROR([tests require CppUTest])
     ])
-
-    AC_CHECK_HEADER([CppUTest/UtestMacros.h], [], [
-        AC_MSG_ERROR([tests require CppUTest])
-    ])
+    AC_SUBST([MLEAK_CPPFLAGS], ["-include CppUTest/MemoryLeakDetectorMallocMacros.h"])
 
     AC_MSG_CHECKING([for CommandLineTestRunner::RunAllTests in -lCppUTest])
     LIBS_ORIG=$LIBS

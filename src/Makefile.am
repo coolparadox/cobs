@@ -5,6 +5,8 @@ lib_LTLIBRARIES = libcobs_engine.la
 libcobs_engine_la_SOURCES = \
 	cobs_engine.c
 
+libcobs_engine_la_CPPFLAGS = @MLEAK_CPPFLAGS@
+
 include_HEADERS = \
 	cobs_engine.h
 

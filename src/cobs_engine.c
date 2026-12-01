@@ -36,5 +36,6 @@ void cobs_encoder_close(struct cobs_encoder_handle *handle) {
         handle->buf[0] = 0;
         handle->egest(handle->context, handle->buf, 1);
     }
+    free(handle);
 }
 
