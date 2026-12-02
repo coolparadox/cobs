@@ -3,7 +3,7 @@ LT_PREREQ([2.5.4])
 AC_INIT([cobs],[0.0.0],[coolparadox@gmail.com])
 AC_CONFIG_MACRO_DIRS([m4])
 AM_INIT_AUTOMAKE([-Wall -Werror foreign])
-AC_CONFIG_SRCDIR([src/cobs_engine.c])
+AC_CONFIG_SRCDIR([src/cobs_encoder.c])
 AC_CONFIG_HEADERS([config.h])
 AC_SUBST([PROJECT_BRIEF], ["consistent overhead byte stuffing"])
 

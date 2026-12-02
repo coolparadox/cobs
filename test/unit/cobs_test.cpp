@@ -2,7 +2,7 @@
 #include "CppUTest/CommandLineTestRunner.h"
 
 extern "C" {
-#include "cobs_engine.h"
+#include "cobs_encoder.h"
 }
 
 TEST_GROUP(CobsEngine)

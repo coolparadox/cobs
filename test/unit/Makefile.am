@@ -5,7 +5,7 @@ unit_tests_CPPFLAGS = -I@srcdir@/../../src \
 					  -include CppUTest/MemoryLeakDetectorNewMacros.h \
 					  -include CppUTest/MemoryLeakDetectorMallocMacros.h
 unit_tests_LDADD = -L@builddir@/../../src/.libs \
-				   -lcobs_engine \
+				   -lcobs_encoder \
 				   -lCppUTest \
 				   -lCppUTestExt
 unit_tests_SOURCES = cobs_test.cpp
