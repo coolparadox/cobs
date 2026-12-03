@@ -36,8 +36,7 @@ void cobs_encoder_ingest(COBS_ENC *handle, const uint8_t *buf, size_t len);
 
 /**
  * Release a COBS encoder.
- * @param handle Encoder handle to be released.
- * @note After releasing, the pointer to the handle shall not be used anymore.
+ * @param handle Handle to be released.
  */
 void cobs_encoder_release(COBS_ENC *handle);
 

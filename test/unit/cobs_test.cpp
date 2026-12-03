@@ -3,6 +3,7 @@
 
 extern "C" {
 #include "cobs_encoder.h"
+#include "cobs_decoder.h"
 }
 
 TEST_GROUP(CobsEngine)
@@ -14,7 +15,6 @@ TEST_GROUP(CobsEngine)
 struct encoder_context {
     uint8_t egested[BUF_SIZE];
     size_t len;
-    bool overflow;
 };
 
 void encoder_egest(void *data, const uint8_t *buf, size_t len) {
@@ -25,12 +25,26 @@ void encoder_egest(void *data, const uint8_t *buf, size_t len) {
     }
 }
 
+struct decoder_context {
+    uint8_t egested[BUF_SIZE];
+    size_t len;
+};
+
+void decoder_egest(void *data, const uint8_t *buf, size_t len) {
+    struct decoder_context *ctx = (struct decoder_context *) data;
+    while (len--) {
+        if (ctx->len != BUF_SIZE) ctx->egested[ctx->len] = *buf++;
+        ctx->len += 1;
+    }
+}
+
 void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t encoded_len) {
+    CHECK(encoded_len > 0);
+    CHECK_EQUAL(0x00, encoded[encoded_len - 1]);
     {
-        CHECK(encoded_len > 0);
-        CHECK_EQUAL(0x00, encoded[encoded_len - 1]);
         struct encoder_context ctx = { .len=0 };
         COBS_ENC *encoder = cobs_encoder_new(true, encoder_egest, &ctx);
+        CHECK(encoder);
         cobs_encoder_ingest(encoder, unencoded, unencoded_len);
         cobs_encoder_release(encoder);
         CHECK_EQUAL(encoded_len, ctx.len);
@@ -39,10 +53,22 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
     {
         struct encoder_context ctx = { .len=0 };
         COBS_ENC *encoder = cobs_encoder_new(false, encoder_egest, &ctx);
+        CHECK(encoder);
         cobs_encoder_ingest(encoder, unencoded, unencoded_len);
         cobs_encoder_release(encoder);
         CHECK_EQUAL(encoded_len - 1, ctx.len);
         MEMCMP_EQUAL(encoded, ctx.egested, encoded_len - 1);
+    }
+    {
+        struct decoder_context ctx = { .len=0 };
+        COBS_DEC *decoder = cobs_decoder_new(false, decoder_egest, &ctx);
+        CHECK(decoder);
+        size_t len = cobs_decoder_ingest(decoder, encoded, encoded_len);
+        CHECK_EQUAL(encoded_len, len);
+        bool ok = cobs_decoder_release(decoder);
+        CHECK(ok);
+        CHECK_EQUAL(unencoded_len, ctx.len);
+        MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
     }
 }
 
