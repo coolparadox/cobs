@@ -31,7 +31,11 @@ size_t cobs_decoder_ingest(COBS_DEC *handle, const uint8_t *buf, size_t len) {
     for (size_t i = 0; i != len; ++i, --handle->rem) {
         uint8_t c = *buf++;
         if (!handle->primed) {
-            if (!c) continue;
+            if (!c) {
+                if (!handle->rem)
+                    handle->rem = 1;
+                continue;
+            }
             handle->primed = true;
         }
         if (handle->rem) {
