@@ -6,7 +6,7 @@ extern "C" {
 #include "cobs_decoder.h"
 }
 
-TEST_GROUP(CobsEngine)
+TEST_GROUP(Engine_Happy_Path)
 {
 };
 
@@ -41,8 +41,9 @@ void decoder_egest(void *data, const uint8_t *buf, size_t len) {
 void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t encoded_len) {
     CHECK(encoded_len > 0);
     CHECK_EQUAL(0x00, encoded[encoded_len - 1]);
+
     // Encode
-    // Append delimiter
+    // Append the delimiter
     {
         struct encoder_context ctx = { .len=0 };
         COBS_ENC *encoder = cobs_encoder_new(true, encoder_egest, &ctx);
@@ -52,8 +53,9 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
         CHECK_EQUAL(encoded_len, ctx.len);
         MEMCMP_EQUAL(encoded, ctx.egested, encoded_len);
     }
+
     // Encode
-    // Do not append delimiter
+    // Do not append the delimiter
     {
         struct encoder_context ctx = { .len=0 };
         COBS_ENC *encoder = cobs_encoder_new(false, encoder_egest, &ctx);
@@ -63,6 +65,7 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
         CHECK_EQUAL(encoded_len - 1, ctx.len);
         MEMCMP_EQUAL(encoded, ctx.egested, encoded_len - 1);
     }
+
     // Decode
     // Do not ignore heading delimiters
     // Ingest trailing delimiter
@@ -77,6 +80,7 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
         CHECK_EQUAL(unencoded_len, ctx.len);
         MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
     }
+
     // Decode
     // Ignore heading delimiters
     // Ingest trailing delimiter
@@ -91,6 +95,7 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
         CHECK_EQUAL(unencoded_len, ctx.len);
         MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
     }
+
     // Decode
     // Do not ignore heading delimiters
     // Do not ingest trailing delimiter
@@ -105,6 +110,7 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
         CHECK_EQUAL(unencoded_len, ctx.len);
         MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
     }
+
     // Decode
     // Ingest heading delimiter
     {
@@ -122,58 +128,77 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
         CHECK_EQUAL(unencoded_len, ctx.len);
         MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
     }
+
+    // Decode
+    // Break at delimiter
+    {
+        struct decoder_context ctx = { .len=0 };
+        COBS_DEC *decoder = cobs_decoder_new(false, decoder_egest, &ctx);
+        CHECK(decoder);
+        uint8_t *encoded2 = (uint8_t *) malloc(encoded_len + 5);
+        memset(encoded2, 0, 5);
+        memcpy(encoded2, encoded, encoded_len);
+        size_t len = cobs_decoder_ingest(decoder, encoded2, encoded_len + 5);
+        free(encoded2);
+        CHECK_EQUAL(encoded_len, len);
+        bool ok = cobs_decoder_release(decoder);
+        CHECK(ok);
+        CHECK_EQUAL(unencoded_len, ctx.len);
+        MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
+    }
+
 }
 
-TEST(CobsEngine, NullInput)
+TEST(Engine_Happy_Path, Null_Input)
 {
     uint8_t unencoded[] = { };
     uint8_t encoded[] = { 0x00 };
     check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
 }
 
-TEST(CobsEngine, WikipediaExample1)
+TEST(Engine_Happy_Path, Wikipedia_Example_1)
 {
     uint8_t unencoded[] = { 0x00, };
     uint8_t encoded[] = { 0x01, 0x01, 0x00, };
     check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
 }
 
-TEST(CobsEngine, WikipediaExample2)
+TEST(Engine_Happy_Path, Wikipedia_Example_2)
 {
     uint8_t unencoded[] = { 0x00, 0x00, };
     uint8_t encoded[] = { 0x01, 0x01, 0x01, 0x00, };
     check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
 }
 
-TEST(CobsEngine, WikipediaExample3)
+TEST(Engine_Happy_Path, Wikipedia_Example_3)
 {
     uint8_t unencoded[] = { 0x00, 0x11, 0x00, };
     uint8_t encoded[] = { 0x01, 0x02, 0x11, 0x01, 0x00, };
     check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
 }
 
-TEST(CobsEngine, WikipediaExample4)
+TEST(Engine_Happy_Path, Wikipedia_Example_4)
 {
     uint8_t unencoded[] = { 0x11, 0x22, 0x00, 0x33, };
     uint8_t encoded[] = { 0x03, 0x11, 0x22, 0x02, 0x33, 0x00, };
     check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
 }
 
-TEST(CobsEngine, WikipediaExample5)
+TEST(Engine_Happy_Path, Wikipedia_Example_5)
 {
     uint8_t unencoded[] = { 0x11, 0x22, 0x33, 0x44, };
     uint8_t encoded[] = { 0x05, 0x11, 0x22, 0x33, 0x44, 0x00, };
     check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
 }
 
-TEST(CobsEngine, WikipediaExample6)
+TEST(Engine_Happy_Path, Wikipedia_Example_6)
 {
     uint8_t unencoded[] = { 0x11, 0x00, 0x00, 0x00, };
     uint8_t encoded[] = { 0x02, 0x11, 0x01, 0x01, 0x01, 0x00, };
     check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
 }
 
-TEST(CobsEngine, WikipediaExample7)
+TEST(Engine_Happy_Path, Wikipedia_Example_7)
 {
     uint8_t unencoded[] = { 
               0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
@@ -214,7 +239,7 @@ TEST(CobsEngine, WikipediaExample7)
     check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
 }
 
-TEST(CobsEngine, WikipediaExample8)
+TEST(Engine_Happy_Path, Wikipedia_Example_8)
 {
     uint8_t unencoded[] = { 
         0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
@@ -256,7 +281,7 @@ TEST(CobsEngine, WikipediaExample8)
     check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
 }
 
-TEST(CobsEngine, WikipediaExample9)
+TEST(Engine_Happy_Path, Wikipedia_Example_9)
 {
     uint8_t unencoded[] = { 
               0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
@@ -298,7 +323,7 @@ TEST(CobsEngine, WikipediaExample9)
     check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
 }
 
-TEST(CobsEngine, WikipediaExample10)
+TEST(Engine_Happy_Path, Wikipedia_Example_10)
 {
     uint8_t unencoded[] = { 
                     0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
@@ -341,7 +366,7 @@ TEST(CobsEngine, WikipediaExample10)
     check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
 }
 
-TEST(CobsEngine, WikipediaExample11)
+TEST(Engine_Happy_Path, Wikipedia_Example_11)
 {
     uint8_t unencoded[] = { 
                           0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
@@ -382,6 +407,37 @@ TEST(CobsEngine, WikipediaExample11)
         0x02, 0x01, 0x00,
     };
     check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
+}
+
+TEST_GROUP(Engine_Invalid_Decoding)
+{
+};
+
+TEST(Engine_Invalid_Decoding, Engine_Invalid_Decoding)
+{
+    uint8_t unencoded[] = { 
+        0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
+    };
+    uint8_t encoded[] = { 0x01, 0x10,
+              0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
+        0x00,
+    };
+    check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
+    uint8_t *encoded2 = (uint8_t *) malloc(sizeof(encoded));
+    for (size_t i = 2; i != sizeof(encoded) - 1; ++i) {
+        memcpy(encoded2, encoded, sizeof(encoded));
+        encoded2[i] = 0x00;
+        struct decoder_context ctx = { .len=0 };
+        COBS_DEC *decoder = cobs_decoder_new(false, decoder_egest, &ctx);
+        CHECK(decoder);
+        size_t len = cobs_decoder_ingest(decoder, encoded2, sizeof(encoded));
+        CHECK_EQUAL(i+1, len);
+        len = cobs_decoder_ingest(decoder, &encoded2[i+1], sizeof(encoded));
+        CHECK_EQUAL(0, len);
+        bool ok = cobs_decoder_release(decoder);
+        CHECK_FALSE(ok);
+    }
+    free(encoded2);
 }
 
 int main(int ac, char** av)
