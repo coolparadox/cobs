@@ -28,3 +28,4 @@ src/cobs
 stamp-h1
 *~
 test/unit/unit_tests
+.dirstamp

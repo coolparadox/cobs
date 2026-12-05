@@ -40,7 +40,6 @@ AS_VAR_IF([test_wanted], [yes], [
     AC_CHECK_HEADER([CppUTest/MemoryLeakDetectorMallocMacros.h], [], [
         AC_MSG_ERROR([tests require CppUTest])
     ])
-    AC_SUBST([MLEAK_CPPFLAGS], ["-include CppUTest/MemoryLeakDetectorMallocMacros.h"])
 
     AC_MSG_CHECKING([for CommandLineTestRunner::RunAllTests in -lCppUTest])
     LIBS_ORIG=$LIBS

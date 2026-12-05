@@ -1,5 +1,7 @@
 #include "cobs_decoder.h"
 
+#include <stdlib.h>
+
 struct cobs_decoder_handle {
     cobs_decoder_egest_callback egest;
     void *context;

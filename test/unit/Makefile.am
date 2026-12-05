@@ -1,15 +1,15 @@
 AUTOMAKE_OPTIONS = subdir-objects
 
 bin_PROGRAMS = unit_tests
-unit_tests_CPPFLAGS = -I@srcdir@/../../src \
-					  -include CppUTest/MemoryLeakDetectorNewMacros.h \
-					  -include CppUTest/MemoryLeakDetectorMallocMacros.h
-unit_tests_LDADD = -L@builddir@/../../src/.libs \
-				   -lcobs_encoder \
-				   -lcobs_decoder \
-				   -lCppUTest \
-				   -lCppUTestExt
-unit_tests_SOURCES = cobs_test.cpp
+unit_tests_CPPFLAGS = \
+  -I../../src \
+  -include CppUTest/MemoryLeakDetectorNewMacros.h \
+  -include CppUTest/MemoryLeakDetectorMallocMacros.h
+unit_tests_LDADD = -lCppUTest -lCppUTestExt
+unit_tests_SOURCES = \
+  cobs_test.cpp \
+  ../../src/cobs_encoder.c \
+  ../../src/cobs_decoder.c
 
 check: unit_tests
 	echo
@@ -17,3 +17,5 @@ check: unit_tests
 	./unit_tests
 .SILENT: check
 .PHONY: check
+
+
