@@ -1,5 +1,4 @@
 #include <CppUTest/TestHarness.h>
-#include "CppUTest/CommandLineTestRunner.h"
 
 extern "C" {
 #include "cobs_encoder.h"
@@ -413,7 +412,7 @@ TEST_GROUP(Engine_Invalid_Decoding)
 {
 };
 
-TEST(Engine_Invalid_Decoding, Engine_Invalid_Decoding)
+TEST(Engine_Invalid_Decoding, Premature_Delimiter)
 {
     uint8_t unencoded[] = { 
         0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
@@ -440,7 +439,24 @@ TEST(Engine_Invalid_Decoding, Engine_Invalid_Decoding)
     free(encoded2);
 }
 
-int main(int ac, char** av)
+TEST(Engine_Invalid_Decoding, Premature_End_Of_Data)
 {
-    return CommandLineTestRunner::RunAllTests(ac, av);
+    uint8_t unencoded[] = { 
+        0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
+    };
+    uint8_t encoded[] = { 0x01, 0x10,
+              0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
+        0x00,
+    };
+    check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
+    for (size_t i = 2; i != sizeof(encoded) - 1; ++i) {
+        struct decoder_context ctx = { .len=0 };
+        COBS_DEC *decoder = cobs_decoder_new(false, decoder_egest, &ctx);
+        CHECK(decoder);
+        size_t len = cobs_decoder_ingest(decoder, encoded, i);
+        CHECK_EQUAL(i, len);
+        bool ok = cobs_decoder_release(decoder);
+        CHECK_FALSE(ok);
+    }
 }
+

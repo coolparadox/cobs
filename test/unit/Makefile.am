@@ -7,8 +7,9 @@ unit_tests_CPPFLAGS = \
   -include CppUTest/MemoryLeakDetectorMallocMacros.h
 unit_tests_LDADD = -lCppUTest -lCppUTestExt
 unit_tests_SOURCES = \
+  unit_tests.cpp \
   cobs_test.cpp \
-  ../../src/cobs_encoder.c \
+  ../../src/cobs_encoder.c ../../src/cobs_encoder_utils.c \
   ../../src/cobs_decoder.c
 
 check: unit_tests
