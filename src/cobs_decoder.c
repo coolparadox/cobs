@@ -14,7 +14,7 @@ struct cobs_decoder_handle {
     bool valid;
 };
 
-COBS_DEC *cobs_decoder_new(bool ignore_heading_zeros, cobs_decoder_egest_callback egest, void *context) {
+COBS_DEC *cobs_decoder_new(bool ignore_heading_delimiters, cobs_decoder_egest_callback egest, void *context) {
     struct cobs_decoder_handle *handle = malloc(sizeof(*handle));
     if (!handle) return NULL;
     handle->egest = egest;
@@ -23,7 +23,7 @@ COBS_DEC *cobs_decoder_new(bool ignore_heading_zeros, cobs_decoder_egest_callbac
     handle->rem = 0;
     handle->flip = true;
     handle->valid = true;
-    handle->primed = !ignore_heading_zeros;
+    handle->primed = !ignore_heading_delimiters;
     handle->working = true;
     return handle;
 }

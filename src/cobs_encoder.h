@@ -20,11 +20,10 @@ typedef void (*cobs_encoder_egest_callback)(void *context, const uint8_t *buf, s
 
 /**
  * Allocate a new COBS encoder.
- * @param append_zero Whether to append a zero byte at the end of the encoded data.
+ * @param append_delimiter Whether to append a delimiter byte at the end of the encoded data.
  * @param egest Callback function that receives the encoded data as it gets produced.
- * @note After all input is ingested, the handle must be released for encoding completion. See: cobs_encoder_release().
  */
-COBS_ENC *cobs_encoder_new(bool append_zero, cobs_encoder_egest_callback egest, void *context);
+COBS_ENC *cobs_encoder_new(bool append_delimiter, cobs_encoder_egest_callback egest, void *context);
 
 /**
  * Consume input to be encoded.

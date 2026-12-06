@@ -20,11 +20,11 @@ typedef void (*cobs_decoder_egest_callback)(void *context, const uint8_t *buf, s
 
 /**
  * Allocate a new COBS decoder.
- * @param ignore_heading_zeros Whether to ignore zeros at the begin of the encoded data.
+ * @param ignore_heading_delimiters Whether to ignore delimiters at the begin of the encoded data.
  * @param egest Callback function that receives the decoded data as it gets produced.
  * @note After all input is ingested, the handle must be released for decoding completion. See: cobs_decoder_release().
  */
-COBS_DEC *cobs_decoder_new(bool ignore_heading_zeros, cobs_decoder_egest_callback egest, void *context);
+COBS_DEC *cobs_decoder_new(bool ignore_heading_delimiters, cobs_decoder_egest_callback egest, void *context);
 
 /**
  * Consume input to be decoded.

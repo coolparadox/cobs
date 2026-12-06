@@ -3,17 +3,17 @@
 #include <stdlib.h>
 
 struct cobs_encoder_handle {
-    bool packetize;
+    bool append_delimiter;
     cobs_encoder_egest_callback egest;
     void *context;
     uint8_t buf[0x100];
     bool flip;
 };
 
-struct cobs_encoder_handle *cobs_encoder_new(bool packetize, cobs_encoder_egest_callback egest, void *context) {
+struct cobs_encoder_handle *cobs_encoder_new(bool append_delimiter, cobs_encoder_egest_callback egest, void *context) {
     struct cobs_encoder_handle *handle = malloc(sizeof(*handle));
     if (!handle) return NULL;
-    handle->packetize = packetize;
+    handle->append_delimiter = append_delimiter;
     handle->egest = egest;
     handle->context = context;
     handle->flip = true;
@@ -36,7 +36,7 @@ void cobs_encoder_ingest(struct cobs_encoder_handle *handle, const uint8_t *buf,
 void cobs_encoder_release(struct cobs_encoder_handle *handle) {
     if (!handle->flip)
         handle->egest(handle->context, handle->buf, ++handle->buf[0]);
-    if (handle->packetize) {
+    if (handle->append_delimiter) {
         handle->buf[0] = 0;
         handle->egest(handle->context, handle->buf, 1);
     }
