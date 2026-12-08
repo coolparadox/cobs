@@ -1,5 +1,7 @@
 #include <CppUTest/TestHarness.h>
 
+#include <random>
+
 extern "C" {
 #include "cobs_encoder.h"
 #include "cobs_decoder.h"
@@ -9,182 +11,171 @@ TEST_GROUP(Engine_Happy_Path)
 {
 };
 
-#define BUF_SIZE 0x200
+#define HAPPY_PATH_BUF_SIZE 0x200
 
 struct encoder_context {
-    uint8_t egested[BUF_SIZE];
+    uint8_t egested[HAPPY_PATH_BUF_SIZE];
     size_t len;
 };
 
 void encoder_egest(void *data, const uint8_t *buf, size_t len) {
     struct encoder_context *ctx = (struct encoder_context *) data;
     while (len--) {
-        if (ctx->len != BUF_SIZE) ctx->egested[ctx->len] = *buf++;
+        if (ctx->len != HAPPY_PATH_BUF_SIZE) ctx->egested[ctx->len] = *buf++;
         ctx->len += 1;
     }
 }
 
 struct decoder_context {
-    uint8_t egested[BUF_SIZE];
+    uint8_t egested[HAPPY_PATH_BUF_SIZE];
     size_t len;
 };
 
 void decoder_egest(void *data, const uint8_t *buf, size_t len) {
     struct decoder_context *ctx = (struct decoder_context *) data;
     while (len--) {
-        if (ctx->len != BUF_SIZE) ctx->egested[ctx->len] = *buf++;
+        if (ctx->len != HAPPY_PATH_BUF_SIZE) ctx->egested[ctx->len] = *buf++;
         ctx->len += 1;
     }
 }
 
-void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t encoded_len) {
+void check(uint8_t *_unencoded, size_t unencoded_len, uint8_t *_encoded, size_t encoded_len) {
     CHECK(encoded_len > 0);
-    CHECK_EQUAL(0x00, encoded[encoded_len - 1]);
+    CHECK_EQUAL(0x00, _encoded[encoded_len - 1]);
+    uint8_t *unencoded = (uint8_t *) malloc(unencoded_len);
+    uint8_t *encoded = (uint8_t *) malloc(encoded_len);
+    for (unsigned int delimiter = 0x00; delimiter != 0x100; ++delimiter) {
+        for (size_t i = 0; i != unencoded_len; ++i)
+            unencoded[i] = _unencoded[i] == 0x00 ? delimiter : _unencoded[i] == delimiter ? 0x00 : _unencoded[i];
+        for (size_t i = 0; i != encoded_len; ++i)
+            encoded[i] = _encoded[i] == 0x00 ? delimiter : _encoded[i] == delimiter ? 0x00 : _encoded[i];
 
-    // Encode
-    // Append the delimiter
-    {
-        struct encoder_context ctx = { .len=0 };
-        COBS_ENC *encoder = cobs_encoder_new(NULL, encoder_egest, &ctx);
-        CHECK(encoder);
-        cobs_encoder_ingest(encoder, unencoded, unencoded_len);
-        cobs_encoder_release(encoder);
-        CHECK_EQUAL(encoded_len, ctx.len);
-        MEMCMP_EQUAL(encoded, ctx.egested, encoded_len);
-    }
-
-    // Encode
-    // Do not append the delimiter
-    {
-        cobs_encoder_parameters params = COBS_ENC_PARAMS_DEFAULT;
-        params.append_delimiter = false;
-        struct encoder_context ctx = { .len=0 };
-        COBS_ENC *encoder = cobs_encoder_new(&params, encoder_egest, &ctx);
-        CHECK(encoder);
-        cobs_encoder_ingest(encoder, unencoded, unencoded_len);
-        cobs_encoder_release(encoder);
-        CHECK_EQUAL(encoded_len - 1, ctx.len);
-        MEMCMP_EQUAL(encoded, ctx.egested, encoded_len - 1);
-    }
-
-    // Decode
-    // Do not ignore heading delimiters
-    // Ingest trailing delimiter
-    {
-        cobs_decoder_parameters params = COBS_DEC_PARAMS_DEFAULT;
-        params.ignore_heading_delimiters = false;
-        struct decoder_context ctx = { .len=0 };
-        COBS_DEC *decoder = cobs_decoder_new(&params, decoder_egest, &ctx);
-        CHECK(decoder);
-        size_t len = cobs_decoder_ingest(decoder, encoded, encoded_len);
-        CHECK_EQUAL(encoded_len, len);
-        bool ok = cobs_decoder_release(decoder);
-        CHECK(ok);
-        CHECK_EQUAL(unencoded_len, ctx.len);
-        MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
-    }
-
-    // Decode
-    // Ignore heading delimiters
-    // Ingest trailing delimiter
-    {
-        struct decoder_context ctx = { .len=0 };
-        COBS_DEC *decoder = cobs_decoder_new(NULL, decoder_egest, &ctx);
-        CHECK(decoder);
-        size_t len = cobs_decoder_ingest(decoder, encoded, encoded_len);
-        CHECK_EQUAL(encoded_len, len);
-        bool ok = cobs_decoder_release(decoder);
-        CHECK(ok);
-        CHECK_EQUAL(unencoded_len, ctx.len);
-        MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
-    }
-
-    // Decode
-    // Do not ignore heading delimiters
-    // Do not ingest trailing delimiter
-    {
-        cobs_decoder_parameters params = COBS_DEC_PARAMS_DEFAULT;
-        params.ignore_heading_delimiters = false;
-        struct decoder_context ctx = { .len=0 };
-        COBS_DEC *decoder = cobs_decoder_new(&params, decoder_egest, &ctx);
-        CHECK(decoder);
-        size_t len = cobs_decoder_ingest(decoder, encoded, encoded_len-1);
-        CHECK_EQUAL(encoded_len-1, len);
-        bool ok = cobs_decoder_release(decoder);
-        CHECK(ok);
-        CHECK_EQUAL(unencoded_len, ctx.len);
-        MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
-    }
-
-    // Decode
-    // Ingest heading delimiter
-    {
-        struct decoder_context ctx = { .len=0 };
-        COBS_DEC *decoder = cobs_decoder_new(NULL, decoder_egest, &ctx);
-        CHECK(decoder);
-        uint8_t *encoded2 = (uint8_t *) malloc(encoded_len + 5);
-        memset(encoded2, 0, 5);
-        memcpy(encoded2 + 5, encoded, encoded_len);
-        size_t len = cobs_decoder_ingest(decoder, encoded2, encoded_len + 5);
-        free(encoded2);
-        CHECK_EQUAL(encoded_len + 5, len);
-        bool ok = cobs_decoder_release(decoder);
-        CHECK(ok);
-        CHECK_EQUAL(unencoded_len, ctx.len);
-        MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
-    }
-
-    // Decode
-    // Break at delimiter
-    {
-        cobs_decoder_parameters params = COBS_DEC_PARAMS_DEFAULT;
-        params.ignore_heading_delimiters = false;
-        struct decoder_context ctx = { .len=0 };
-        COBS_DEC *decoder = cobs_decoder_new(&params, decoder_egest, &ctx);
-        CHECK(decoder);
-        uint8_t *encoded2 = (uint8_t *) malloc(encoded_len + 5);
-        memset(encoded2, 0, 5);
-        memcpy(encoded2, encoded, encoded_len);
-        size_t len = cobs_decoder_ingest(decoder, encoded2, encoded_len + 5);
-        free(encoded2);
-        CHECK_EQUAL(encoded_len, len);
-        bool ok = cobs_decoder_release(decoder);
-        CHECK(ok);
-        CHECK_EQUAL(unencoded_len, ctx.len);
-        MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
-    }
-
-    // Non-standard delimiters
-    {
-        for (uint8_t delimiter = 0x01; delimiter; ++delimiter) {
-            struct encoder_context enc_ctx = { .len=0 };
-            {
-                cobs_encoder_parameters params = COBS_ENC_PARAMS_DEFAULT;
-                params.delimiter = delimiter;
-                COBS_ENC *encoder = cobs_encoder_new(&params, encoder_egest, &enc_ctx);
-                CHECK(encoder);
-                cobs_encoder_ingest(encoder, unencoded, unencoded_len);
-                cobs_encoder_release(encoder);
-            }
-            CHECK(enc_ctx.len);
-            for (int i = 0; i < enc_ctx.len - 1; ++i) {
-                CHECK(enc_ctx.egested[i] != delimiter);
-            }
-            CHECK_EQUAL(delimiter, enc_ctx.egested[enc_ctx.len-1]);
-            struct decoder_context dec_ctx = { .len=0 };
-            {
-                cobs_decoder_parameters params = COBS_DEC_PARAMS_DEFAULT;
-                params.delimiter = delimiter;
-                params.ignore_heading_delimiters = false;
-                COBS_DEC *decoder = cobs_decoder_new(&params, decoder_egest, &dec_ctx);
-                CHECK(decoder);
-                cobs_decoder_ingest(decoder, enc_ctx.egested, enc_ctx.len);
-                cobs_decoder_release(decoder);
-            }
-            CHECK_EQUAL(unencoded_len, dec_ctx.len);
-            MEMCMP_EQUAL(unencoded, dec_ctx.egested, unencoded_len);
+        // Encode
+        // Append the delimiter
+        {
+            struct encoder_context ctx = { .len=0 };
+            cobs_encoder_parameters params = COBS_ENC_PARAMS_DEFAULT;
+            params.delimiter = delimiter;
+            COBS_ENC *encoder = cobs_encoder_new(&params, encoder_egest, &ctx);
+            CHECK(encoder);
+            cobs_encoder_ingest(encoder, unencoded, unencoded_len);
+            cobs_encoder_release(encoder);
+            CHECK_EQUAL(encoded_len, ctx.len);
+            MEMCMP_EQUAL(encoded, ctx.egested, encoded_len);
         }
+
+        // Encode
+        // Do not append the delimiter
+        {
+            cobs_encoder_parameters params = COBS_ENC_PARAMS_DEFAULT;
+            params.delimiter = delimiter;
+            params.append_delimiter = false;
+            struct encoder_context ctx = { .len=0 };
+            COBS_ENC *encoder = cobs_encoder_new(&params, encoder_egest, &ctx);
+            CHECK(encoder);
+            cobs_encoder_ingest(encoder, unencoded, unencoded_len);
+            cobs_encoder_release(encoder);
+            CHECK_EQUAL(encoded_len - 1, ctx.len);
+            MEMCMP_EQUAL(encoded, ctx.egested, encoded_len - 1);
+        }
+
+        // Decode
+        // Do not ignore heading delimiters
+        // Ingest trailing delimiter
+        {
+            cobs_decoder_parameters params = COBS_DEC_PARAMS_DEFAULT;
+            params.delimiter = delimiter;
+            params.ignore_heading_delimiters = false;
+            struct decoder_context ctx = { .len=0 };
+            COBS_DEC *decoder = cobs_decoder_new(&params, decoder_egest, &ctx);
+            CHECK(decoder);
+            size_t len = cobs_decoder_ingest(decoder, encoded, encoded_len);
+            CHECK_EQUAL(encoded_len, len);
+            bool ok = cobs_decoder_release(decoder);
+            CHECK(ok);
+            CHECK_EQUAL(unencoded_len, ctx.len);
+            MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
+        }
+
+        // Decode
+        // Ignore heading delimiters
+        // Ingest trailing delimiter
+        {
+            struct decoder_context ctx = { .len=0 };
+            cobs_decoder_parameters params = COBS_DEC_PARAMS_DEFAULT;
+            params.delimiter = delimiter;
+            COBS_DEC *decoder = cobs_decoder_new(&params, decoder_egest, &ctx);
+            CHECK(decoder);
+            size_t len = cobs_decoder_ingest(decoder, encoded, encoded_len);
+            CHECK_EQUAL(encoded_len, len);
+            bool ok = cobs_decoder_release(decoder);
+            CHECK(ok);
+            CHECK_EQUAL(unencoded_len, ctx.len);
+            MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
+        }
+
+        // Decode
+        // Do not ignore heading delimiters
+        // Do not ingest trailing delimiter
+        {
+            cobs_decoder_parameters params = COBS_DEC_PARAMS_DEFAULT;
+            params.delimiter = delimiter;
+            params.ignore_heading_delimiters = false;
+            struct decoder_context ctx = { .len=0 };
+            COBS_DEC *decoder = cobs_decoder_new(&params, decoder_egest, &ctx);
+            CHECK(decoder);
+            size_t len = cobs_decoder_ingest(decoder, encoded, encoded_len-1);
+            CHECK_EQUAL(encoded_len-1, len);
+            bool ok = cobs_decoder_release(decoder);
+            CHECK(ok);
+            CHECK_EQUAL(unencoded_len, ctx.len);
+            MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
+        }
+
+        // Decode
+        // Ingest heading delimiter
+        {
+            struct decoder_context ctx = { .len=0 };
+            cobs_decoder_parameters params = COBS_DEC_PARAMS_DEFAULT;
+            params.delimiter = delimiter;
+            COBS_DEC *decoder = cobs_decoder_new(&params, decoder_egest, &ctx);
+            CHECK(decoder);
+            uint8_t *encoded2 = (uint8_t *) malloc(encoded_len + 5);
+            memset(encoded2, delimiter, 5);
+            memcpy(encoded2 + 5, encoded, encoded_len);
+            size_t len = cobs_decoder_ingest(decoder, encoded2, encoded_len + 5);
+            free(encoded2);
+            CHECK_EQUAL(encoded_len + 5, len);
+            bool ok = cobs_decoder_release(decoder);
+            CHECK(ok);
+            CHECK_EQUAL(unencoded_len, ctx.len);
+            MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
+        }
+
+        // Decode
+        // Break at delimiter
+        {
+            cobs_decoder_parameters params = COBS_DEC_PARAMS_DEFAULT;
+            params.delimiter = delimiter;
+            params.ignore_heading_delimiters = false;
+            struct decoder_context ctx = { .len=0 };
+            COBS_DEC *decoder = cobs_decoder_new(&params, decoder_egest, &ctx);
+            CHECK(decoder);
+            uint8_t *encoded2 = (uint8_t *) malloc(encoded_len + 5);
+            memset(encoded2, 0, 5);
+            memcpy(encoded2, encoded, encoded_len);
+            size_t len = cobs_decoder_ingest(decoder, encoded2, encoded_len + 5);
+            free(encoded2);
+            CHECK_EQUAL(encoded_len, len);
+            bool ok = cobs_decoder_release(decoder);
+            CHECK(ok);
+            CHECK_EQUAL(unencoded_len, ctx.len);
+            MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
+        }
+
     }
+    free(unencoded);
+    free(encoded);
 
 }
 
@@ -501,6 +492,58 @@ TEST(Engine_Invalid_Decoding, Premature_End_Of_Data)
         CHECK_EQUAL(i, len);
         bool ok = cobs_decoder_release(decoder);
         CHECK_FALSE(ok);
+    }
+}
+
+TEST_GROUP(Engine_Smoke)
+{
+};
+
+struct smoke_decoder_context {
+    smoke_decoder_context(): gen(0), len(0) {};
+    std::mt19937 gen;
+    std::uniform_int_distribution<uint8_t> distrib;
+    size_t len;
+};
+
+void smoke_decoder_egest(void *data, const uint8_t *buf, size_t len) {
+    struct smoke_decoder_context *ctx = (struct smoke_decoder_context *) data;
+    for (size_t i = 0; i != len; ++i) {
+        uint8_t expected = ctx->distrib(ctx->gen);
+        CHECK_EQUAL(expected, buf[i]);
+        ctx->len += 1;
+    }
+}
+
+void smoke_encoder_egest(void *data, const uint8_t *buf, size_t len) {
+    COBS_DEC *decoder = (COBS_DEC *) data;
+    cobs_decoder_ingest(decoder, buf, len);
+}
+
+#define SMOKE_LEN 0x80000
+
+TEST(Engine_Smoke, Pseudo_Random_1)
+{
+    for (unsigned int delimiter = 0x01; delimiter != 0x100; ++delimiter) {
+        cobs_decoder_parameters dec_params = COBS_DEC_PARAMS_DEFAULT;
+        dec_params.delimiter = delimiter;
+        dec_params.ignore_heading_delimiters = false;
+        struct smoke_decoder_context dec_ctx;
+        COBS_DEC *decoder = cobs_decoder_new(&dec_params, smoke_decoder_egest, &dec_ctx);
+        cobs_encoder_parameters enc_params = COBS_ENC_PARAMS_DEFAULT;
+        enc_params.delimiter = delimiter;
+        enc_params.append_delimiter = true;
+        COBS_ENC *encoder = cobs_encoder_new(&enc_params, smoke_encoder_egest, decoder);
+        std::mt19937 gen(0);
+        std::uniform_int_distribution<uint8_t> distrib;
+        for (size_t i = 0; i != SMOKE_LEN; ++i) {
+            uint8_t v = distrib(gen);
+            cobs_encoder_ingest(encoder, &v, 1);
+        }
+        cobs_encoder_release(encoder);
+        bool dec_ok = cobs_decoder_release(decoder);
+        CHECK(dec_ok);
+        CHECK_EQUAL(SMOKE_LEN, dec_ctx.len);
     }
 }
 
