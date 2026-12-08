@@ -5,10 +5,14 @@
 #include <stdint.h>
 
 /**
- * A handle to a COBS encoder.
- * See: cobs_encoder_new()
+ * Parameters of a COBS encoder.
  */
-typedef struct cobs_encoder_handle COBS_ENC;
+struct cobs_encoder_parameters {
+    /// Whether to output the delimiter at the end of the encoding.
+    bool append_delimiter;
+};
+typedef struct cobs_encoder_parameters cobs_encoder_parameters;
+#define COBS_ENC_PARAMS_DEFAULT ((cobs_encoder_parameters) { .append_delimiter=true, })
 
 /**
  * Prototype of a function that receives chunks of COBS encoded data.
@@ -19,11 +23,17 @@ typedef struct cobs_encoder_handle COBS_ENC;
 typedef void (*cobs_encoder_egest_callback)(void *context, const uint8_t *buf, size_t len);
 
 /**
+ * A handle to a COBS encoder.
+ * See: cobs_encoder_new()
+ */
+typedef struct cobs_encoder_handle COBS_ENC;
+
+/**
  * Allocate a new COBS encoder.
- * @param append_delimiter Whether to append a delimiter byte at the end of the encoded data.
+ * @param params Operational parameters (internally copied). If NULL, COBS_ENC_PARAMS_DEFAULT is assumed.
  * @param egest Callback function that receives the encoded data as it gets produced.
  */
-COBS_ENC *cobs_encoder_new(bool append_delimiter, cobs_encoder_egest_callback egest, void *context);
+COBS_ENC *cobs_encoder_new(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context);
 
 /**
  * Consume input to be encoded.

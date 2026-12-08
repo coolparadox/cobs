@@ -45,7 +45,7 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
     // Append the delimiter
     {
         struct encoder_context ctx = { .len=0 };
-        COBS_ENC *encoder = cobs_encoder_new(true, encoder_egest, &ctx);
+        COBS_ENC *encoder = cobs_encoder_new(NULL, encoder_egest, &ctx);
         CHECK(encoder);
         cobs_encoder_ingest(encoder, unencoded, unencoded_len);
         cobs_encoder_release(encoder);
@@ -56,8 +56,10 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
     // Encode
     // Do not append the delimiter
     {
+        cobs_encoder_parameters params = COBS_ENC_PARAMS_DEFAULT;
+        params.append_delimiter = false;
         struct encoder_context ctx = { .len=0 };
-        COBS_ENC *encoder = cobs_encoder_new(false, encoder_egest, &ctx);
+        COBS_ENC *encoder = cobs_encoder_new(&params, encoder_egest, &ctx);
         CHECK(encoder);
         cobs_encoder_ingest(encoder, unencoded, unencoded_len);
         cobs_encoder_release(encoder);

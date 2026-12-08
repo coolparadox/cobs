@@ -10,10 +10,15 @@ struct cobs_encoder_handle {
     bool flip;
 };
 
-struct cobs_encoder_handle *cobs_encoder_new(bool append_delimiter, cobs_encoder_egest_callback egest, void *context) {
+struct cobs_encoder_handle *cobs_encoder_new(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context) {
+    cobs_encoder_parameters parameters;
+    if (!params) {
+        parameters = COBS_ENC_PARAMS_DEFAULT;
+        params = &parameters;
+    }
     struct cobs_encoder_handle *handle = malloc(sizeof(*handle));
     if (!handle) return NULL;
-    handle->append_delimiter = append_delimiter;
+    handle->append_delimiter = params->append_delimiter;
     handle->egest = egest;
     handle->context = context;
     handle->flip = true;
