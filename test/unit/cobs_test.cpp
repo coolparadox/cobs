@@ -154,6 +154,38 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
         MEMCMP_EQUAL(unencoded, ctx.egested, unencoded_len);
     }
 
+    // Non-standard delimiters
+    {
+        for (uint8_t delimiter = 0x01; delimiter; ++delimiter) {
+            struct encoder_context enc_ctx = { .len=0 };
+            {
+                cobs_encoder_parameters params = COBS_ENC_PARAMS_DEFAULT;
+                params.delimiter = delimiter;
+                COBS_ENC *encoder = cobs_encoder_new(&params, encoder_egest, &enc_ctx);
+                CHECK(encoder);
+                cobs_encoder_ingest(encoder, unencoded, unencoded_len);
+                cobs_encoder_release(encoder);
+            }
+            CHECK(enc_ctx.len);
+            for (int i = 0; i < enc_ctx.len - 1; ++i) {
+                CHECK(enc_ctx.egested[i] != delimiter);
+            }
+            CHECK_EQUAL(delimiter, enc_ctx.egested[enc_ctx.len-1]);
+            struct decoder_context dec_ctx = { .len=0 };
+            {
+                cobs_decoder_parameters params = COBS_DEC_PARAMS_DEFAULT;
+                params.delimiter = delimiter;
+                params.ignore_heading_delimiters = false;
+                COBS_DEC *decoder = cobs_decoder_new(&params, decoder_egest, &dec_ctx);
+                CHECK(decoder);
+                cobs_decoder_ingest(decoder, enc_ctx.egested, enc_ctx.len);
+                cobs_decoder_release(decoder);
+            }
+            CHECK_EQUAL(unencoded_len, dec_ctx.len);
+            MEMCMP_EQUAL(unencoded, dec_ctx.egested, unencoded_len);
+        }
+    }
+
 }
 
 TEST(Engine_Happy_Path, Null_Input)

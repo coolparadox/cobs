@@ -35,20 +35,24 @@ void cobs_encoder_ingest(struct cobs_encoder_handle *handle, const uint8_t *buf,
             handle->buf[++handle->buf[0]] = c;
         handle->flip = handle->buf[0] == 0xFE;
         if (c == handle->delimiter || handle->flip) {
-            handle->buf[0] += 1;
+            size_t n_egest = ++handle->buf[0];
             if (handle->buf[0] == handle->delimiter)
                 handle->buf[0] = 0x00;
-            handle->egest(handle->context, handle->buf, handle->buf[0]);
+            handle->egest(handle->context, handle->buf, n_egest);
             handle->buf[0] = 0;
         }
     }
 }
 
 void cobs_encoder_release(struct cobs_encoder_handle *handle) {
-    if (!handle->flip)
-        handle->egest(handle->context, handle->buf, ++handle->buf[0]);
+    if (!handle->flip) {
+        size_t n_egest = ++handle->buf[0];
+        if (handle->buf[0] == handle->delimiter)
+            handle->buf[0] = 0x00;
+        handle->egest(handle->context, handle->buf, n_egest);
+    }
     if (handle->append_delimiter) {
-        handle->buf[0] = 0;
+        handle->buf[0] = handle->delimiter;
         handle->egest(handle->context, handle->buf, 1);
     }
     free(handle);

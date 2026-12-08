@@ -55,19 +55,18 @@ size_t cobs_decoder_ingest(COBS_DEC *handle, const uint8_t *buf, size_t len) {
             handle->buf[handle->len++] = c;
             continue;
         }
-        if (!c)
-            c = handle->delimiter;
-        if (c && !handle->flip)
+        if (c != handle->delimiter && !handle->flip)
             handle->buf[handle->len++] = handle->delimiter;
         if (handle->len) {
             handle->egest(handle->context, handle->buf, handle->len);
             handle->len = 0;
         }
-        if (!c) {
+        if (c == handle->delimiter) {
             handle->working = false;
             return i+1;
         }
-        handle->flip = (handle->rem = c) == 0xFF;
+        handle->rem = c ? c : handle->delimiter;
+        handle->flip = handle->rem == 0xFF;
     }
     return len;
 }
