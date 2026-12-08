@@ -5,10 +5,16 @@
 #include <stdint.h>
 
 /**
- * A handle to a COBS decoder.
- * See: cobs_decoder_new()
+ * Parameters of a COBS decoder.
  */
-typedef struct cobs_decoder_handle COBS_DEC;
+struct cobs_decoder_parameters {
+    /// Delimiter value used by the encoder.
+    uint8_t delimiter;
+    /// Whether to disregard delimiters at the start of the input.
+    bool ignore_heading_delimiters;
+};
+typedef struct cobs_decoder_parameters cobs_decoder_parameters;
+#define COBS_DEC_PARAMS_DEFAULT ((cobs_decoder_parameters) { .delimiter=0x00, .ignore_heading_delimiters=true, })
 
 /**
  * Prototype of a function that receives chunks of decoded data.
@@ -19,12 +25,18 @@ typedef struct cobs_decoder_handle COBS_DEC;
 typedef void (*cobs_decoder_egest_callback)(void *context, const uint8_t *buf, size_t len);
 
 /**
+ * A handle to a COBS decoder.
+ * See: cobs_decoder_new()
+ */
+typedef struct cobs_decoder_handle COBS_DEC;
+
+/**
  * Allocate a new COBS decoder.
- * @param ignore_heading_delimiters Whether to ignore delimiters at the begin of the encoded data.
+ * @param params Operational parameters (internally copied). If NULL, COBS_DEC_PARAMS_DEFAULT is assumed.
  * @param egest Callback function that receives the decoded data as it gets produced.
  * @note After all input is ingested, the handle must be released for decoding completion. See: cobs_decoder_release().
  */
-COBS_DEC *cobs_decoder_new(bool ignore_heading_delimiters, cobs_decoder_egest_callback egest, void *context);
+COBS_DEC *cobs_decoder_new(const cobs_decoder_parameters *params, cobs_decoder_egest_callback egest, void *context);
 
 /**
  * Consume input to be decoded.

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 
 struct cobs_decoder_handle {
+    uint8_t delimiter;
     cobs_decoder_egest_callback egest;
     void *context;
     uint8_t buf[0x100];
@@ -14,16 +15,22 @@ struct cobs_decoder_handle {
     bool valid;
 };
 
-COBS_DEC *cobs_decoder_new(bool ignore_heading_delimiters, cobs_decoder_egest_callback egest, void *context) {
+COBS_DEC *cobs_decoder_new(const cobs_decoder_parameters *params, cobs_decoder_egest_callback egest, void *context) {
+    cobs_decoder_parameters parameters;
+    if (!params) {
+        parameters = COBS_DEC_PARAMS_DEFAULT;
+        params = &parameters;
+    }
     struct cobs_decoder_handle *handle = malloc(sizeof(*handle));
     if (!handle) return NULL;
+    handle->delimiter = params->delimiter;
     handle->egest = egest;
     handle->context = context;
     handle->len = 0;
     handle->rem = 0;
     handle->flip = true;
     handle->valid = true;
-    handle->primed = !ignore_heading_delimiters;
+    handle->primed = !params->ignore_heading_delimiters;
     handle->working = true;
     return handle;
 }
@@ -33,7 +40,7 @@ size_t cobs_decoder_ingest(COBS_DEC *handle, const uint8_t *buf, size_t len) {
     for (size_t i = 0; i != len; ++i, --handle->rem) {
         uint8_t c = *buf++;
         if (!handle->primed) {
-            if (!c) {
+            if (c == handle->delimiter) {
                 if (!handle->rem)
                     handle->rem = 1;
                 continue;
@@ -41,15 +48,17 @@ size_t cobs_decoder_ingest(COBS_DEC *handle, const uint8_t *buf, size_t len) {
             handle->primed = true;
         }
         if (handle->rem) {
-            if (!c) {
+            if (c == handle->delimiter) {
                 handle->working = handle->valid = false;
                 return i+1;
             }
             handle->buf[handle->len++] = c;
             continue;
         }
+        if (!c)
+            c = handle->delimiter;
         if (c && !handle->flip)
-            handle->buf[handle->len++] = 0x00;
+            handle->buf[handle->len++] = handle->delimiter;
         if (handle->len) {
             handle->egest(handle->context, handle->buf, handle->len);
             handle->len = 0;

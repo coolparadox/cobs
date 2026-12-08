@@ -3,6 +3,7 @@
 #include <stdlib.h>
 
 struct cobs_encoder_handle {
+    uint8_t delimiter;
     bool append_delimiter;
     cobs_encoder_egest_callback egest;
     void *context;
@@ -18,6 +19,7 @@ struct cobs_encoder_handle *cobs_encoder_new(const cobs_encoder_parameters *para
     }
     struct cobs_encoder_handle *handle = malloc(sizeof(*handle));
     if (!handle) return NULL;
+    handle->delimiter = params->delimiter;
     handle->append_delimiter = params->append_delimiter;
     handle->egest = egest;
     handle->context = context;
@@ -29,10 +31,14 @@ struct cobs_encoder_handle *cobs_encoder_new(const cobs_encoder_parameters *para
 void cobs_encoder_ingest(struct cobs_encoder_handle *handle, const uint8_t *buf, size_t len) {
     while (len--) {
         uint8_t c = *buf++;
-        if (c) handle->buf[++handle->buf[0]] = c;
+        if (c != handle->delimiter)
+            handle->buf[++handle->buf[0]] = c;
         handle->flip = handle->buf[0] == 0xFE;
-        if (!c || handle->flip) {
-            handle->egest(handle->context, handle->buf, ++handle->buf[0]);
+        if (c == handle->delimiter || handle->flip) {
+            handle->buf[0] += 1;
+            if (handle->buf[0] == handle->delimiter)
+                handle->buf[0] = 0x00;
+            handle->egest(handle->context, handle->buf, handle->buf[0]);
             handle->buf[0] = 0;
         }
     }

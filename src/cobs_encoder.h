@@ -8,11 +8,13 @@
  * Parameters of a COBS encoder.
  */
 struct cobs_encoder_parameters {
+    /// Value to be encoded out of the input.
+    uint8_t delimiter;
     /// Whether to output the delimiter at the end of the encoding.
     bool append_delimiter;
 };
 typedef struct cobs_encoder_parameters cobs_encoder_parameters;
-#define COBS_ENC_PARAMS_DEFAULT ((cobs_encoder_parameters) { .append_delimiter=true, })
+#define COBS_ENC_PARAMS_DEFAULT ((cobs_encoder_parameters) { .delimiter=0x00, .append_delimiter=true, })
 
 /**
  * Prototype of a function that receives chunks of COBS encoded data.

@@ -71,8 +71,10 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
     // Do not ignore heading delimiters
     // Ingest trailing delimiter
     {
+        cobs_decoder_parameters params = COBS_DEC_PARAMS_DEFAULT;
+        params.ignore_heading_delimiters = false;
         struct decoder_context ctx = { .len=0 };
-        COBS_DEC *decoder = cobs_decoder_new(false, decoder_egest, &ctx);
+        COBS_DEC *decoder = cobs_decoder_new(&params, decoder_egest, &ctx);
         CHECK(decoder);
         size_t len = cobs_decoder_ingest(decoder, encoded, encoded_len);
         CHECK_EQUAL(encoded_len, len);
@@ -87,7 +89,7 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
     // Ingest trailing delimiter
     {
         struct decoder_context ctx = { .len=0 };
-        COBS_DEC *decoder = cobs_decoder_new(true, decoder_egest, &ctx);
+        COBS_DEC *decoder = cobs_decoder_new(NULL, decoder_egest, &ctx);
         CHECK(decoder);
         size_t len = cobs_decoder_ingest(decoder, encoded, encoded_len);
         CHECK_EQUAL(encoded_len, len);
@@ -101,8 +103,10 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
     // Do not ignore heading delimiters
     // Do not ingest trailing delimiter
     {
+        cobs_decoder_parameters params = COBS_DEC_PARAMS_DEFAULT;
+        params.ignore_heading_delimiters = false;
         struct decoder_context ctx = { .len=0 };
-        COBS_DEC *decoder = cobs_decoder_new(false, decoder_egest, &ctx);
+        COBS_DEC *decoder = cobs_decoder_new(&params, decoder_egest, &ctx);
         CHECK(decoder);
         size_t len = cobs_decoder_ingest(decoder, encoded, encoded_len-1);
         CHECK_EQUAL(encoded_len-1, len);
@@ -116,7 +120,7 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
     // Ingest heading delimiter
     {
         struct decoder_context ctx = { .len=0 };
-        COBS_DEC *decoder = cobs_decoder_new(true, decoder_egest, &ctx);
+        COBS_DEC *decoder = cobs_decoder_new(NULL, decoder_egest, &ctx);
         CHECK(decoder);
         uint8_t *encoded2 = (uint8_t *) malloc(encoded_len + 5);
         memset(encoded2, 0, 5);
@@ -133,8 +137,10 @@ void check(uint8_t *unencoded, size_t unencoded_len, uint8_t *encoded, size_t en
     // Decode
     // Break at delimiter
     {
+        cobs_decoder_parameters params = COBS_DEC_PARAMS_DEFAULT;
+        params.ignore_heading_delimiters = false;
         struct decoder_context ctx = { .len=0 };
-        COBS_DEC *decoder = cobs_decoder_new(false, decoder_egest, &ctx);
+        COBS_DEC *decoder = cobs_decoder_new(&params, decoder_egest, &ctx);
         CHECK(decoder);
         uint8_t *encoded2 = (uint8_t *) malloc(encoded_len + 5);
         memset(encoded2, 0, 5);
@@ -428,8 +434,10 @@ TEST(Engine_Invalid_Decoding, Premature_Delimiter)
     for (size_t i = 2; i != sizeof(encoded) - 1; ++i) {
         memcpy(encoded2, encoded, sizeof(encoded));
         encoded2[i] = 0x00;
+        cobs_decoder_parameters params = COBS_DEC_PARAMS_DEFAULT;
+        params.ignore_heading_delimiters = false;
         struct decoder_context ctx = { .len=0 };
-        COBS_DEC *decoder = cobs_decoder_new(false, decoder_egest, &ctx);
+        COBS_DEC *decoder = cobs_decoder_new(&params, decoder_egest, &ctx);
         CHECK(decoder);
         size_t len = cobs_decoder_ingest(decoder, encoded2, sizeof(encoded));
         CHECK_EQUAL(i+1, len);
@@ -452,8 +460,10 @@ TEST(Engine_Invalid_Decoding, Premature_End_Of_Data)
     };
     check(unencoded, sizeof(unencoded), encoded, sizeof(encoded));
     for (size_t i = 2; i != sizeof(encoded) - 1; ++i) {
+        cobs_decoder_parameters params = COBS_DEC_PARAMS_DEFAULT;
+        params.ignore_heading_delimiters = false;
         struct decoder_context ctx = { .len=0 };
-        COBS_DEC *decoder = cobs_decoder_new(false, decoder_egest, &ctx);
+        COBS_DEC *decoder = cobs_decoder_new(&params, decoder_egest, &ctx);
         CHECK(decoder);
         size_t len = cobs_decoder_ingest(decoder, encoded, i);
         CHECK_EQUAL(i, len);
