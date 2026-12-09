@@ -5,20 +5,34 @@
 
 #include <stdio.h>
 
-struct cobs_encode_result {
+struct cobs_encode_i_result {
     bool ok;
     size_t n_ingested;
 };
 
-typedef struct cobs_encode_result cobs_encode_result;
+typedef struct cobs_encode_i_result cobs_encode_i_result;
 
-// memory
-cobs_encode_result cobs_encode_m(bool append_delimiter, cobs_encoder_egest_callback egest, void *context, const uint8_t *input, size_t len);
+// Encode from memory
+cobs_encode_i_result cobs_encode_m(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context, const uint8_t *input, size_t ilen);
 
-// descriptor
-cobs_encode_result cobs_encode_d(bool append_delimiter, cobs_encoder_egest_callback egest, void *context, int input);
+// Encode from file descriptor
+cobs_encode_i_result cobs_encode_d(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context, int input);
 
-// stream
-cobs_encode_result cobs_encode_s(bool append_delimiter, cobs_encoder_egest_callback egest, void *context, FILE *input);
+// Encode from stream
+cobs_encode_i_result cobs_encode_s(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context, FILE *input);
+
+
+
+struct cobs_encode_io_result {
+    bool ok;
+    size_t n_ingested;
+    size_t n_egested;
+};
+
+typedef struct cobs_encode_io_result cobs_encode_io_result;
+
+cobs_encode_io_result cobs_encode_m_m(const cobs_encoder_parameters *params, const uint8_t *input, size_t ilen, uint8_t *output, size_t olen);
+cobs_encode_io_result cobs_encode_m_d(const cobs_encoder_parameters *params, const uint8_t *input, size_t ilen, int output);
+cobs_encode_io_result cobs_encode_m_s(const cobs_encoder_parameters *params, const uint8_t *input, size_t ilen, FILE *output);
 
 #endif //__COBS_ENCODER_UTILS_H_SEEN__
