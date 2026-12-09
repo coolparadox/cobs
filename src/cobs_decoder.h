@@ -14,7 +14,11 @@ struct cobs_decoder_parameters {
     bool ignore_heading_delimiters;
 };
 typedef struct cobs_decoder_parameters cobs_decoder_parameters;
-#define COBS_DEC_PARAMS_DEFAULT ((cobs_decoder_parameters) { .delimiter=0x00, .ignore_heading_delimiters=true, })
+
+#define COBS_DEC_PARAMS_DEFAULT ((cobs_decoder_parameters) { \
+        .delimiter=0x00, \
+        .ignore_heading_delimiters=true, \
+})
 
 /**
  * Prototype of a function that receives chunks of decoded data.

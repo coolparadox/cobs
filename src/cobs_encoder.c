@@ -8,14 +8,14 @@ struct cobs_encoder_handle {
     cobs_encoder_egest_callback egest;
     void *context;
     uint8_t buf[0x100];
-    bool flip;
+    bool flip;  // whether a large subsequence free of delimiters was detected
 };
 
 struct cobs_encoder_handle *cobs_encoder_new(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context) {
-    cobs_encoder_parameters parameters;
+    cobs_encoder_parameters _p;
     if (!params) {
-        parameters = COBS_ENC_PARAMS_DEFAULT;
-        params = &parameters;
+        _p = COBS_ENC_PARAMS_DEFAULT;
+        params = &_p;
     }
     struct cobs_encoder_handle *handle = malloc(sizeof(*handle));
     if (!handle) return NULL;
@@ -23,21 +23,27 @@ struct cobs_encoder_handle *cobs_encoder_new(const cobs_encoder_parameters *para
     handle->append_delimiter = params->append_delimiter;
     handle->egest = egest;
     handle->context = context;
-    handle->flip = true;
-    handle->buf[0] = 0;
+    handle->flip = true; // to behave correctly in case of null input
+    handle->buf[0] = 0; // the first posision of buf holds the amount of octets to be egested
     return handle;
 }
 
 void cobs_encoder_ingest(struct cobs_encoder_handle *handle, const uint8_t *buf, size_t len) {
+    // Consume all input.
     while (len--) {
         uint8_t c = *buf++;
         if (c != handle->delimiter)
+            // A non delimiter octet was received --> remember it for the next egestion.
             handle->buf[++handle->buf[0]] = c;
         handle->flip = handle->buf[0] == 0xFE;
         if (c == handle->delimiter || handle->flip) {
+            // Ether the octet is a delimiter, or no more octets can be remembered --> egest
             size_t n_egest = ++handle->buf[0];
-            if (handle->buf[0] == handle->delimiter)
+            if (handle->buf[0] == handle->delimiter) {
+                // Refrain egesting a delimiter disguised as the counter to the next control value.
                 handle->buf[0] = 0x00;
+            }
+            // Egest the next chunk of encoded data.
             handle->egest(handle->context, handle->buf, n_egest);
             handle->buf[0] = 0;
         }
@@ -46,12 +52,14 @@ void cobs_encoder_ingest(struct cobs_encoder_handle *handle, const uint8_t *buf,
 
 void cobs_encoder_release(struct cobs_encoder_handle *handle) {
     if (!handle->flip) {
+        // There is remaining output to be egested.
         size_t n_egest = ++handle->buf[0];
         if (handle->buf[0] == handle->delimiter)
             handle->buf[0] = 0x00;
         handle->egest(handle->context, handle->buf, n_egest);
     }
     if (handle->append_delimiter) {
+        // Output a delimiter.
         handle->buf[0] = handle->delimiter;
         handle->egest(handle->context, handle->buf, 1);
     }
