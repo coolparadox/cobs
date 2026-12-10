@@ -16,3 +16,13 @@ wipe: maintainer-clean
 	-find -name '*.gcno' -delete -o -name '*.gcda' -delete
 
 all-local: $(HTML_DOC)
+
+mtags:
+	equery files \
+		sys-libs/glibc \
+	| grep '^/usr/include/.*\.h' \
+	| xargs ctags --languages=+C --c-kinds=+defgmpstuvx --recurse src
+.PHONY: mtags
+
+AM_CTAGSFLAGS = --languages=+C --c-kinds=+defgmpstuvx
+

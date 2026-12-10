@@ -38,6 +38,7 @@ typedef struct cobs_decoder_handle COBS_DEC;
  * Allocate a new COBS decoder.
  * @param params Operational parameters (internally copied). If NULL, COBS_DEC_PARAMS_DEFAULT is assumed.
  * @param egest Callback function that receives the decoded data as it gets produced.
+ * @param context Arbitrary value to be provided to the egest callback.
  * @note After all input is ingested, the handle must be released for decoding completion. See: cobs_decoder_release().
  */
 COBS_DEC *cobs_decoder_new(const cobs_decoder_parameters *params, cobs_decoder_egest_callback egest, void *context);
