@@ -25,8 +25,9 @@ typedef struct cobs_decoder_parameters cobs_decoder_parameters;
  * @param context The value provided as context when the decoder was created. See: cobs_decoder_new().
  * @param buf The next chunk of decoded data.
  * @param len Amount of valid octets in buf.
+ * @return Whether the output has been successfully handled.
  */
-typedef void (*cobs_decoder_egest_callback)(void *context, const uint8_t *buf, size_t len);
+typedef bool (*cobs_decoder_egest_callback)(void *context, const uint8_t *buf, size_t len);
 
 /**
  * A handle to a COBS decoder.
@@ -48,14 +49,14 @@ COBS_DEC *cobs_decoder_new(const cobs_decoder_parameters *params, cobs_decoder_e
  * @param handle A COBS decoder handle. See: cobs_decoder_new().
  * @param buf The next chunk of input to be decoded.
  * @param len Amount of valid octets in buf.
- * @return Amount of consumed octets. If lesser than len, no more input is accepted.
+ * @return Whether the input has been successfully handled.
  */
-size_t cobs_decoder_ingest(COBS_DEC *handle, const uint8_t *buf, size_t len);
+bool cobs_decoder_ingest(COBS_DEC *handle, const uint8_t *buf, size_t len);
 
 /**
  * Release a COBS decoder.
  * @param handle Handle to be released.
- * @return Whether the consumed input was well-formed.
+ * @return Whether all decoding was successful.
  */
 bool cobs_decoder_release(COBS_DEC *handle);
 

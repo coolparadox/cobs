@@ -25,8 +25,9 @@ typedef struct cobs_encoder_parameters cobs_encoder_parameters;
  * @param context The value provided as context when the encoder was created. See: cobs_encoder_new().
  * @param buf The next chunk of encoded data.
  * @param len Amount of valid octets in buf.
+ * @return Whether the output has been successfully handled.
  */
-typedef void (*cobs_encoder_egest_callback)(void *context, const uint8_t *buf, size_t len);
+typedef bool (*cobs_encoder_egest_callback)(void *context, const uint8_t *buf, size_t len);
 
 /**
  * A handle to a COBS encoder.
@@ -47,13 +48,15 @@ COBS_ENC *cobs_encoder_new(const cobs_encoder_parameters *params, cobs_encoder_e
  * @param handle A COBS encoder handle. See: cobs_encoder_new().
  * @param buf The next chunk of input to be encoded.
  * @param len Amount of valid octets in buf.
+ * @return Whether the input has been successfully handled.
  */
-void cobs_encoder_ingest(COBS_ENC *handle, const uint8_t *buf, size_t len);
+bool cobs_encoder_ingest(COBS_ENC *handle, const uint8_t *buf, size_t len);
 
 /**
  * Release a COBS encoder.
  * @param handle Handle to be released.
+ * @return Whether all encoding was successful.
  */
-void cobs_encoder_release(COBS_ENC *handle);
+bool cobs_encoder_release(COBS_ENC *handle);
 
 #endif //__COBS_ENCODER_H_SEEN__

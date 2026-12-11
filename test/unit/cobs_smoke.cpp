@@ -18,25 +18,26 @@ struct smoke_decoder_context {
     size_t len;
 };
 
-void smoke_decoder_egest(void *data, const uint8_t *buf, size_t len) {
+bool smoke_decoder_egest(void *data, const uint8_t *buf, size_t len) {
     struct smoke_decoder_context *ctx = (struct smoke_decoder_context *) data;
     for (size_t i = 0; i != len; ++i) {
         uint8_t expected = ctx->distrib(ctx->gen);
         CHECK_EQUAL(expected, buf[i]);
         ctx->len += 1;
     }
+    return true;
 }
 
-void smoke_encoder_egest(void *data, const uint8_t *buf, size_t len) {
+bool smoke_encoder_egest(void *data, const uint8_t *buf, size_t len) {
     COBS_DEC *decoder = (COBS_DEC *) data;
-    cobs_decoder_ingest(decoder, buf, len);
+    return cobs_decoder_ingest(decoder, buf, len);
 }
 
 #define SMOKE_LEN 0x80000
 
 TEST(Engine_Smoke, Pseudo_Random_1)
 {
-    for (unsigned int delimiter = 0x01; delimiter != 0x100; ++delimiter) {
+    for (unsigned int delimiter = 0x00; delimiter != 0x100; ++delimiter) {
         cobs_decoder_parameters dec_params = COBS_DEC_PARAMS_DEFAULT;
         dec_params.delimiter = delimiter;
         dec_params.ignore_heading_delimiters = false;
@@ -50,11 +51,13 @@ TEST(Engine_Smoke, Pseudo_Random_1)
         std::uniform_int_distribution<uint8_t> distrib;
         for (size_t i = 0; i != SMOKE_LEN; ++i) {
             uint8_t v = distrib(gen);
-            cobs_encoder_ingest(encoder, &v, 1);
+            bool ok = cobs_encoder_ingest(encoder, &v, 1);
+            CHECK(ok);
         }
-        cobs_encoder_release(encoder);
-        bool dec_ok = cobs_decoder_release(decoder);
-        CHECK(dec_ok);
+        bool ok = cobs_encoder_release(encoder);
+        CHECK(ok);
+        ok = cobs_decoder_release(decoder);
+        CHECK(ok);
         CHECK_EQUAL(SMOKE_LEN, dec_ctx.len);
     }
 }

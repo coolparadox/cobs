@@ -4,9 +4,9 @@
 
 cobs_encode_i_result cobs_encode_m(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context, const uint8_t *input, size_t ilen) {
     COBS_ENC *encoder = cobs_encoder_new(params, egest, NULL);
-    cobs_encoder_ingest(encoder, input, ilen);
-    cobs_encoder_release(encoder);
-    return (struct cobs_encode_i_result) { .ok=true, .n_ingested=ilen, };
+    bool ok = cobs_encoder_ingest(encoder, input, ilen);
+    ok = cobs_encoder_release(encoder) && ok;
+    return (struct cobs_encode_i_result) { .ok=ok, .n_ingested=ilen, };
 }
 
 cobs_encode_i_result cobs_encode_d(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context, int input) {
@@ -14,12 +14,11 @@ cobs_encode_i_result cobs_encode_d(const cobs_encoder_parameters *params, cobs_e
     COBS_ENC *encoder = cobs_encoder_new(params, egest, NULL);
     uint8_t c;
     ssize_t r;
-    while (r = read(input, &c, 1) > 0) {
+    while (ret.ok && (r = read(input, &c, 1)) > 0) {
         ret.n_ingested += 1;
-        cobs_encoder_ingest(encoder, &c, 1);
+        ret.ok = cobs_encoder_ingest(encoder, &c, 1);
     }
-    ret.ok = r == 0;
-    cobs_encoder_release(encoder);
+    ret.ok = cobs_encoder_release(encoder) && ret.ok && !r;
     return ret;
 }
 
@@ -27,12 +26,11 @@ cobs_encode_i_result cobs_encode_s(const cobs_encoder_parameters *params, cobs_e
     struct cobs_encode_i_result ret = { .ok=true, .n_ingested=0, };
     COBS_ENC *encoder = cobs_encoder_new(params, egest, NULL);
     uint8_t c;
-    while (fread(&c, 1, 1, input)) {
+    while (ret.ok && fread(&c, 1, 1, input)) {
         ret.n_ingested += 1;
-        cobs_encoder_ingest(encoder, &c, 1);
+        ret.ok = cobs_encoder_ingest(encoder, &c, 1);
     }
-    ret.ok = feof(input);
-    cobs_encoder_release(encoder);
+    ret.ok = cobs_encoder_release(encoder) && ret.ok && feof(input);
     return ret;
 }
 
@@ -49,8 +47,8 @@ struct d_context {
     size_t n_egested;
 };
 
-void encode_m_egest(void *context, const uint8_t *buf, size_t len);
-void encode_d_egest(void *context, const uint8_t *buf, size_t len);
+bool encode_m_egest(void *context, const uint8_t *buf, size_t len);
+bool encode_d_egest(void *context, const uint8_t *buf, size_t len);
 
 cobs_encode_io_result cobs_encode_m_m(const cobs_encoder_parameters *params, const uint8_t *input, size_t ilen, uint8_t *output, size_t olen) {
     struct m_context ctx = { .ok=true, .output=output, .len=olen, .n_egested=0, };
@@ -107,9 +105,9 @@ cobs_encode_io_result cobs_encode_s_s(const cobs_encoder_parameters *params, FIL
     return (struct cobs_encode_io_result) { .ok=false, .n_ingested=0, .n_egested=0, };
 }
 
-void encode_m_egest(void *context, const uint8_t *buf, size_t len) {
+bool encode_m_egest(void *context, const uint8_t *buf, size_t len) {
     struct m_context *ctx = (struct m_context *) context;
-    while (len--) {
+    while (ctx->ok && len--) {
         ctx->n_egested += 1;
         if (!ctx->len) {
             // Output buffer overflow.
@@ -121,10 +119,10 @@ void encode_m_egest(void *context, const uint8_t *buf, size_t len) {
     }
 }
 
-void encode_d_egest(void *context, const uint8_t *buf, size_t len) {
+bool encode_d_egest(void *context, const uint8_t *buf, size_t len) {
     struct d_context *ctx = (struct d_context *) context;
     ssize_t r;
-    while (len && (r = write(ctx->output, buf, len) > 0)) {
+    while (ctx->ok && len && (r = write(ctx->output, buf, len) > 0)) {
         ctx->n_egested += r;
         len -= r;
         buf += r;

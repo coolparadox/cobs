@@ -3,12 +3,13 @@
 #include <stdlib.h>
 
 struct cobs_encoder_handle {
+    bool ok;
     uint8_t delimiter;
     bool append_delimiter;
     cobs_encoder_egest_callback egest;
     void *context;
     uint8_t buf[0x100];
-    bool flip;  // whether a large subsequence free of delimiters was detected
+    bool flip;  // whether a large chunk of input data without delimiters was detected
 };
 
 struct cobs_encoder_handle *cobs_encoder_new(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context) {
@@ -19,6 +20,7 @@ struct cobs_encoder_handle *cobs_encoder_new(const cobs_encoder_parameters *para
     }
     struct cobs_encoder_handle *handle = malloc(sizeof(*handle));
     if (!handle) return NULL;
+    handle->ok = true;
     handle->delimiter = params->delimiter;
     handle->append_delimiter = params->append_delimiter;
     handle->egest = egest;
@@ -28,9 +30,9 @@ struct cobs_encoder_handle *cobs_encoder_new(const cobs_encoder_parameters *para
     return handle;
 }
 
-void cobs_encoder_ingest(struct cobs_encoder_handle *handle, const uint8_t *buf, size_t len) {
+bool cobs_encoder_ingest(struct cobs_encoder_handle *handle, const uint8_t *buf, size_t len) {
     // Consume all input.
-    while (len--) {
+    while (handle->ok && len--) {
         uint8_t c = *buf++;
         if (c != handle->delimiter)
             // A non delimiter octet was received --> remember it for the next egestion.
@@ -44,25 +46,28 @@ void cobs_encoder_ingest(struct cobs_encoder_handle *handle, const uint8_t *buf,
                 handle->buf[0] = 0x00;
             }
             // Egest the next chunk of encoded data.
-            handle->egest(handle->context, handle->buf, n_egest);
+            handle->ok = handle->egest(handle->context, handle->buf, n_egest);
             handle->buf[0] = 0;
         }
     }
+    return handle->ok;
 }
 
-void cobs_encoder_release(struct cobs_encoder_handle *handle) {
-    if (!handle->flip) {
+bool cobs_encoder_release(struct cobs_encoder_handle *handle) {
+    if (handle->ok && !handle->flip) {
         // There is remaining output to be egested.
         size_t n_egest = ++handle->buf[0];
         if (handle->buf[0] == handle->delimiter)
             handle->buf[0] = 0x00;
-        handle->egest(handle->context, handle->buf, n_egest);
+        handle->ok = handle->egest(handle->context, handle->buf, n_egest);
     }
-    if (handle->append_delimiter) {
+    if (handle->ok && handle->append_delimiter) {
         // Output a delimiter.
         handle->buf[0] = handle->delimiter;
-        handle->egest(handle->context, handle->buf, 1);
+        handle->ok = handle->egest(handle->context, handle->buf, 1);
     }
+    bool ok = handle->ok;
     free(handle);
+    return ok;
 }
 

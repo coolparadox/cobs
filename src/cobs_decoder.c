@@ -7,12 +7,12 @@ struct cobs_decoder_handle {
     cobs_decoder_egest_callback egest;
     void *context;
     uint8_t buf[0x100];
+    bool working; // whether the decoder is operating
+    bool ok; // whether the decoding is still valid
     size_t len; // amount of decoded octets awaiting egestion
     uint8_t rem; // remaining input octets to receive the next COBS control value
-    bool working; // whether the decoder is operational
     bool primed; // whether the decoder has started decoding anything
     bool flip; // skip outputting the delimiter in the next COBS control value
-    bool valid; // whether the input is well-formed
 };
 
 COBS_DEC *cobs_decoder_new(const cobs_decoder_parameters *params, cobs_decoder_egest_callback egest, void *context) {
@@ -23,22 +23,21 @@ COBS_DEC *cobs_decoder_new(const cobs_decoder_parameters *params, cobs_decoder_e
     }
     struct cobs_decoder_handle *handle = malloc(sizeof(*handle));
     if (!handle) return NULL;
+    handle->working = true;
+    handle->ok = true;
     handle->delimiter = params->delimiter;
     handle->egest = egest;
     handle->context = context;
     handle->len = 0;
     handle->rem = 0;
     handle->flip = true;
-    handle->valid = true;
     handle->primed = !params->ignore_heading_delimiters;
-    handle->working = true;
     return handle;
 }
 
-size_t cobs_decoder_ingest(COBS_DEC *handle, const uint8_t *buf, size_t len) {
-    if (!handle->working) return 0;
+bool cobs_decoder_ingest(COBS_DEC *handle, const uint8_t *buf, size_t len) {
     // Consume all input.
-    for (size_t i = 0; i != len; ++i, --handle->rem) {
+    for (size_t i = 0; handle->working && i != len; ++i, --handle->rem) {
         uint8_t c = *buf++;
         if (!handle->primed) {
             // The decoder is not yet decoding.
@@ -55,8 +54,7 @@ size_t cobs_decoder_ingest(COBS_DEC *handle, const uint8_t *buf, size_t len) {
             // Awaiting for a data octet.
             if (c == handle->delimiter) {
                 // A delimiter was received! Nonsense :(
-                handle->working = handle->valid = false;
-                return i+1;
+                return handle->working = handle->ok = false;
             }
             // A data octet was received --> remember it for the next egestion.
             handle->buf[handle->len++] = c;
@@ -70,29 +68,29 @@ size_t cobs_decoder_ingest(COBS_DEC *handle, const uint8_t *buf, size_t len) {
         }
         if (handle->len) {
             // Egest the next chunk of decoded data.
-            handle->egest(handle->context, handle->buf, handle->len);
+            if (!handle->egest(handle->context, handle->buf, handle->len))
+                return handle->working = handle->ok = false;
             handle->len = 0;
         }
         if (c == handle->delimiter) {
-            // The control value is the delimiter --> the decoding ends.
+            // The control value is the delimiter --> the decoding gracefully ends.
             handle->working = false;
-            return i+1;
+            return true;
         }
         // Use the control value and set the decoder for the next chunk of input data.
         // Remember that the encoder forbids the delimiter appearing as a control value.
         handle->rem = c ? c : handle->delimiter;
         handle->flip = handle->rem == 0xFF;
     }
-    return len;
+    return handle->ok;
 }
 
 bool cobs_decoder_release(COBS_DEC *handle) {
-    if (handle->len) {
+    if (handle->ok && handle->len) {
         // Egest the remaining chunk.
-        handle->egest(handle->context, handle->buf, handle->len);
+        handle->ok = handle->egest(handle->context, handle->buf, handle->len);
     }
-    // Fail on malformed input or premature end of data.
-    bool ok = handle->valid && !handle->rem;
+    bool ok = handle->ok && !handle->rem; // check for premature end of input
     free(handle);
     return ok;
 }
