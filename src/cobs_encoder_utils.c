@@ -47,8 +47,15 @@ struct d_context {
     size_t n_egested;
 };
 
+struct s_context {
+    bool ok;
+    FILE *output;
+    size_t n_egested;
+};
+
 bool encode_m_egest(void *context, const uint8_t *buf, size_t len);
 bool encode_d_egest(void *context, const uint8_t *buf, size_t len);
+bool encode_s_egest(void *context, const uint8_t *buf, size_t len);
 
 cobs_encode_io_result cobs_encode_m_m(const cobs_encoder_parameters *params, const uint8_t *input, size_t ilen, uint8_t *output, size_t olen) {
     struct m_context ctx = { .ok=true, .output=output, .len=olen, .n_egested=0, };
@@ -71,8 +78,13 @@ cobs_encode_io_result cobs_encode_m_d(const cobs_encoder_parameters *params, con
 }
 
 cobs_encode_io_result cobs_encode_m_s(const cobs_encoder_parameters *params, const uint8_t *input, size_t ilen, FILE *output) {
-    // FIXME: implement me
-    return (struct cobs_encode_io_result) { .ok=false, .n_ingested=0, .n_egested=0, };
+    struct s_context ctx = { .ok=true, .output=output, .n_egested=0, };
+    cobs_encode_i_result res = cobs_encode_m(params, encode_s_egest, &ctx, input, ilen);
+    return (struct cobs_encode_io_result) {
+        .ok = res.ok && ctx.ok,
+        .n_ingested = res.n_ingested,
+        .n_egested = ctx.n_egested,
+    };
 }
 
 cobs_encode_io_result cobs_encode_d_m(const cobs_encoder_parameters *params, int input, uint8_t *output, size_t olen) {
@@ -107,16 +119,18 @@ cobs_encode_io_result cobs_encode_s_s(const cobs_encoder_parameters *params, FIL
 
 bool encode_m_egest(void *context, const uint8_t *buf, size_t len) {
     struct m_context *ctx = (struct m_context *) context;
-    while (ctx->ok && len--) {
+    if (!ctx->ok)
+        return false;
+    while (len--) {
         ctx->n_egested += 1;
         if (!ctx->len) {
             // Output buffer overflow.
-            ctx->ok = false;
-            continue;
+            return ctx->ok = false;
         }
         ctx->len -= 1;
         *ctx->output++ = *buf++;
     }
+    return true;
 }
 
 bool encode_d_egest(void *context, const uint8_t *buf, size_t len) {
@@ -133,4 +147,15 @@ bool encode_d_egest(void *context, const uint8_t *buf, size_t len) {
     }
 }
 
+bool encode_s_egest(void *context, const uint8_t *buf, size_t len) {
+    struct s_context *ctx = (struct s_context *) context;
+    if (!ctx->ok)
+        return false;
+    if (fwrite(buf, 1, len, ctx->output) != len) {
+        // Not all output was written.
+        return ctx->ok = false;
+    }
+    ctx->n_egested += len;
+    return true;
+}
 
