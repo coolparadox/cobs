@@ -17,12 +17,12 @@ wipe: maintainer-clean
 
 all-local: $(HTML_DOC)
 
-mtags:
+mytags:
 	equery files \
 		sys-libs/glibc \
 	| grep '^/usr/include/.*\.h' \
 	| xargs ctags --languages=+C --c-kinds=+defgmpstuvx --recurse src
-.PHONY: mtags
+.PHONY: mytags
 
 AM_CTAGSFLAGS = --languages=+C --c-kinds=+defgmpstuvx
 
