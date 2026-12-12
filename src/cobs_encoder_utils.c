@@ -1,5 +1,7 @@
 #include "cobs_encoder_utils.h"
 
+#include <string.h>
+
 cobs_encode_i_result cobs_encode_m(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context, const uint8_t *input, size_t ilen) {
     COBS_ENC *encoder = cobs_encoder_new(params, egest, NULL);
     bool ok = cobs_encoder_ingest(encoder, input, ilen);
@@ -67,29 +69,20 @@ cobs_encode_io_result cobs_encode_s_s(const cobs_encoder_parameters *params, FIL
 
 bool encode_m_egest(void *context, const uint8_t *buf, size_t len) {
     struct m_context *ctx = (struct m_context *) context;
-    if (!ctx->ok)
-        return false;
-    while (len--) {
-        ctx->n_egested += 1;
-        if (!ctx->len) {
-            // Output buffer overflow.
-            return ctx->ok = false;
-        }
-        ctx->len -= 1;
-        *ctx->output++ = *buf++;
-    }
-    return true;
+    if (!ctx->ok) return false;
+    size_t n_egested = len <= ctx->len ? len : ctx->len;
+    memcpy(ctx->output, buf, n_egested);
+    ctx->output += n_egested;
+    ctx->len -= n_egested;
+    ctx->n_egested += n_egested;
+    return ctx->ok = n_egested <= len;
 }
 
 bool encode_s_egest(void *context, const uint8_t *buf, size_t len) {
     struct s_context *ctx = (struct s_context *) context;
-    if (!ctx->ok)
-        return false;
-    if (fwrite(buf, 1, len, ctx->output) != len) {
-        // Not all output was written.
-        return ctx->ok = false;
-    }
-    ctx->n_egested += len;
-    return true;
+    if (!ctx->ok) return false;
+    size_t r = fwrite(buf, 1, len, ctx->output);
+    ctx->n_egested += r;
+    return ctx->ok = r == len;
 }
 
