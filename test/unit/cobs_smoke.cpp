@@ -28,9 +28,10 @@ bool smoke_decoder_egest(void *data, const uint8_t *buf, size_t len) {
     return true;
 }
 
-bool smoke_encoder_egest(void *data, const uint8_t *buf, size_t len) {
+size_t smoke_encoder_egest(void *data, const uint8_t *buf, size_t len) {
     COBS_DEC *decoder = (COBS_DEC *) data;
-    return cobs_decoder_ingest(decoder, buf, len);
+    cobs_decoder_ingest(decoder, buf, len);
+    return len;
 }
 
 #define SMOKE_LEN 0x80000
@@ -51,12 +52,12 @@ TEST(Engine_Smoke, Pseudo_Random_1)
         std::uniform_int_distribution<uint8_t> distrib;
         for (size_t i = 0; i != SMOKE_LEN; ++i) {
             uint8_t v = distrib(gen);
-            bool ok = cobs_encoder_ingest(encoder, &v, 1);
-            CHECK(ok);
+            cobs_encoder_status status = cobs_encoder_ingest(encoder, &v, 1);
+            CHECK_EQUAL(COBS_ENCODER_STATUS_OK, status);
         }
-        bool ok = cobs_encoder_release(encoder);
-        CHECK(ok);
-        ok = cobs_decoder_release(decoder);
+        cobs_encoder_status status = cobs_encoder_release(encoder, NULL);
+        CHECK_EQUAL(COBS_ENCODER_STATUS_OK, status);
+        bool ok = cobs_decoder_release(decoder);
         CHECK(ok);
         CHECK_EQUAL(SMOKE_LEN, dec_ctx.len);
     }

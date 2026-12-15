@@ -2,87 +2,64 @@
 
 #include <string.h>
 
-cobs_encode_i_result cobs_encode_m(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context, const uint8_t *input, size_t ilen) {
+enum cobs_encoder_status cobs_encode_m(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context, const uint8_t *input, size_t ilen, cobs_encoder_statistics *stats) {
     COBS_ENC *encoder = cobs_encoder_new(params, egest, NULL);
-    bool ok = cobs_encoder_ingest(encoder, input, ilen);
-    ok = cobs_encoder_release(encoder) && ok;
-    return (struct cobs_encode_i_result) { .ok=ok, .n_ingested=ilen, };
+    cobs_encoder_ingest(encoder, input, ilen);
+    return cobs_encoder_release(encoder, stats);
 }
 
-cobs_encode_i_result cobs_encode_s(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context, FILE *input) {
-    struct cobs_encode_i_result ret = { .ok=true, .n_ingested=0, };
+enum cobs_encoder_status cobs_encode_s(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context, FILE *input, cobs_encoder_statistics *stats) {
     COBS_ENC *encoder = cobs_encoder_new(params, egest, NULL);
     uint8_t c;
-    while (ret.ok && fread(&c, 1, 1, input)) {
-        ret.n_ingested += 1;
-        ret.ok = cobs_encoder_ingest(encoder, &c, 1);
+    while (fread(&c, 1, 1, input)) {
+        if (cobs_encoder_ingest(encoder, &c, 1) != COBS_ENCODER_STATUS_OK)
+            break;
     }
-    ret.ok = cobs_encoder_release(encoder) && ret.ok && feof(input);
+    enum cobs_encoder_status ret = cobs_encoder_release(encoder, stats);
+    if (ret != COBS_ENCODER_STATUS_OK)
+        return ret;
+    if (!feof(input))
+        return COBS_ENCODER_STATUS_INGESTION_ERROR;
     return ret;
 }
 
 struct m_context {
-    bool ok;
     uint8_t *output;
     size_t len;
-    size_t n_egested;
 };
 
-struct s_context {
-    bool ok;
-    FILE *output;
-    size_t n_egested;
-};
+size_t encode_m_egest(void *context, const uint8_t *buf, size_t len);
+size_t encode_s_egest(void *context, const uint8_t *buf, size_t len);
 
-bool encode_m_egest(void *context, const uint8_t *buf, size_t len);
-bool encode_s_egest(void *context, const uint8_t *buf, size_t len);
-
-cobs_encode_io_result cobs_encode_m_m(const cobs_encoder_parameters *params, const uint8_t *input, size_t ilen, uint8_t *output, size_t olen) {
-    struct m_context ctx = { .ok=true, .output=output, .len=olen, .n_egested=0, };
-    cobs_encode_i_result res = cobs_encode_m(params, encode_m_egest, &ctx, input, ilen);
-    return (struct cobs_encode_io_result) {
-        .ok = res.ok && ctx.ok,
-        .n_ingested = res.n_ingested,
-        .n_egested = ctx.n_egested,
-    };
+enum cobs_encoder_status cobs_encode_m_m(const cobs_encoder_parameters *params, const uint8_t *input, size_t ilen, uint8_t *output, size_t olen, cobs_encoder_statistics *stats) {
+    struct m_context ctx = { .output=output, .len=olen, };
+    return cobs_encode_m(params, encode_m_egest, &ctx, input, ilen, stats);
 }
 
-cobs_encode_io_result cobs_encode_m_s(const cobs_encoder_parameters *params, const uint8_t *input, size_t ilen, FILE *output) {
-    struct s_context ctx = { .ok=true, .output=output, .n_egested=0, };
-    cobs_encode_i_result res = cobs_encode_m(params, encode_s_egest, &ctx, input, ilen);
-    return (struct cobs_encode_io_result) {
-        .ok = res.ok && ctx.ok,
-        .n_ingested = res.n_ingested,
-        .n_egested = ctx.n_egested,
-    };
+enum cobs_encoder_status cobs_encode_m_s(const cobs_encoder_parameters *params, const uint8_t *input, size_t ilen, FILE *output, cobs_encoder_statistics *stats) {
+    return cobs_encode_m(params, encode_s_egest, output, input, ilen, stats);
 }
 
-cobs_encode_io_result cobs_encode_s_m(const cobs_encoder_parameters *params, FILE *input, uint8_t *output, size_t olen) {
-    // FIXME: implement me
-    return (struct cobs_encode_io_result) { .ok=false, .n_ingested=0, .n_egested=0, };
+enum cobs_encoder_status cobs_encode_s_m(const cobs_encoder_parameters *params, FILE *input, uint8_t *output, size_t olen, cobs_encoder_statistics *stats) {
+    struct m_context ctx = { .output=output, .len=olen, };
+    return cobs_encode_s(params, encode_m_egest, &ctx, input, stats);
 }
 
-cobs_encode_io_result cobs_encode_s_s(const cobs_encoder_parameters *params, FILE *input, FILE *output) {
-    // FIXME: implement me
-    return (struct cobs_encode_io_result) { .ok=false, .n_ingested=0, .n_egested=0, };
+enum cobs_encoder_status cobs_encode_s_s(const cobs_encoder_parameters *params, FILE *input, FILE *output, cobs_encoder_statistics *stats) {
+    return cobs_encode_s(params, encode_s_egest, output, input, stats);
 }
 
-bool encode_m_egest(void *context, const uint8_t *buf, size_t len) {
+size_t encode_m_egest(void *context, const uint8_t *buf, size_t len) {
     struct m_context *ctx = (struct m_context *) context;
-    if (!ctx->ok) return false;
     size_t n_egested = len <= ctx->len ? len : ctx->len;
     memcpy(ctx->output, buf, n_egested);
     ctx->output += n_egested;
     ctx->len -= n_egested;
-    ctx->n_egested += n_egested;
-    return ctx->ok = n_egested <= len;
+    return n_egested;
 }
 
-bool encode_s_egest(void *context, const uint8_t *buf, size_t len) {
-    struct s_context *ctx = (struct s_context *) context;
-    if (!ctx->ok) return false;
-    size_t r = fwrite(buf, 1, len, ctx->output);
-    ctx->n_egested += r;
-    return ctx->ok = r == len;
+size_t encode_s_egest(void *context, const uint8_t *buf, size_t len) {
+    FILE *output = (FILE *) context;
+    return fwrite(buf, 1, len, output);
 }
 
