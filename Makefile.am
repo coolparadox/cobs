@@ -20,6 +20,7 @@ all-local: $(HTML_DOC)
 mytags:
 	equery files \
 		sys-libs/glibc \
+		dev-util/cpputest \
 	| grep '^/usr/include/.*\.h' \
 	| xargs ctags --languages=+C --c-kinds=+defgmpstuvx --recurse src
 .PHONY: mytags

@@ -10,7 +10,8 @@ unit_tests_SOURCES = \
   ../../src/cobs_encoder.c ../../src/cobs_encoder_utils.c \
   ../../src/cobs_decoder.c \
   unit_tests.cpp \
-  cobs_test.cpp \
+  cobs_engine.cpp \
+  cobs_utils.cpp \
   cobs_smoke.cpp
 
 check: unit_tests

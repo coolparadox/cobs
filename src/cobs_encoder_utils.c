@@ -3,13 +3,13 @@
 #include <string.h>
 
 enum cobs_encoder_status cobs_encode_m(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context, const uint8_t *input, size_t ilen, cobs_encoder_statistics *stats) {
-    COBS_ENC *encoder = cobs_encoder_new(params, egest, NULL);
+    COBS_ENC *encoder = cobs_encoder_new(params, egest, context);
     cobs_encoder_ingest(encoder, input, ilen);
     return cobs_encoder_release(encoder, stats);
 }
 
 enum cobs_encoder_status cobs_encode_s(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context, FILE *input, cobs_encoder_statistics *stats) {
-    COBS_ENC *encoder = cobs_encoder_new(params, egest, NULL);
+    COBS_ENC *encoder = cobs_encoder_new(params, egest, context);
     uint8_t c;
     while (fread(&c, 1, 1, input)) {
         if (cobs_encoder_ingest(encoder, &c, 1) != COBS_ENCODER_STATUS_OK)
