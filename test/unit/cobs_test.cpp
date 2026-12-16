@@ -60,10 +60,15 @@ void check(uint8_t *_unencoded, size_t unencoded_len, uint8_t *_encoded, size_t 
             COBS_ENC *encoder = cobs_encoder_new(&params, encoder_egest, &ctx);
             CHECK(encoder);
             cobs_encoder_ingest(encoder, unencoded, unencoded_len);
-            cobs_encoder_status status = cobs_encoder_release(encoder, NULL);
+            cobs_encoder_statistics stats;
+            cobs_encoder_status status = cobs_encoder_release(encoder, &stats);
             CHECK_EQUAL(COBS_ENCODER_STATUS_OK, status);
             CHECK_EQUAL(encoded_len, ctx.len);
             MEMCMP_EQUAL(encoded, ctx.egested, encoded_len);
+            CHECK_EQUAL(1, stats.ingestion.n_calls);
+            CHECK_EQUAL(unencoded_len, stats.ingestion.n_octets);
+            CHECK(stats.egestion.n_calls >= 1);
+            CHECK_EQUAL(encoded_len, stats.egestion.n_octets);
         }
 
         // Encode
@@ -76,10 +81,15 @@ void check(uint8_t *_unencoded, size_t unencoded_len, uint8_t *_encoded, size_t 
             COBS_ENC *encoder = cobs_encoder_new(&params, encoder_egest, &ctx);
             CHECK(encoder);
             cobs_encoder_ingest(encoder, unencoded, unencoded_len);
-            cobs_encoder_status status = cobs_encoder_release(encoder, NULL);
+            cobs_encoder_statistics stats;
+            cobs_encoder_status status = cobs_encoder_release(encoder, &stats);
             CHECK_EQUAL(COBS_ENCODER_STATUS_OK, status);
             CHECK_EQUAL(encoded_len - 1, ctx.len);
             MEMCMP_EQUAL(encoded, ctx.egested, encoded_len - 1);
+            CHECK_EQUAL(1, stats.ingestion.n_calls);
+            CHECK_EQUAL(unencoded_len, stats.ingestion.n_octets);
+            CHECK(stats.egestion.n_calls >= (unencoded_len ? 1 : 0));
+            CHECK_EQUAL(encoded_len - 1, stats.egestion.n_octets);
         }
 
         // Decode
