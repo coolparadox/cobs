@@ -37,11 +37,11 @@ typedef struct cobs_encoder_handle COBS_ENC;
 
 /**
  * Allocate a new COBS encoder.
- * @param params Operational parameters (internally copied). If NULL, COBS_ENC_PARAMS_DEFAULT is assumed.
+ * @param params Operational parameters.
  * @param egest Callback function that receives the encoded data as it gets produced.
  * @param context Arbitrary value to be provided to the egest callback.
  */
-COBS_ENC *cobs_encoder_new(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context);
+COBS_ENC *cobs_encoder_new(cobs_encoder_parameters params, cobs_encoder_egest_callback egest, void *context);
 
 /**
  * Status of the encoding.

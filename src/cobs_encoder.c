@@ -14,17 +14,12 @@ struct cobs_encoder_handle {
     struct cobs_encoder_statistics stats;
 };
 
-struct cobs_encoder_handle *cobs_encoder_new(const cobs_encoder_parameters *params, cobs_encoder_egest_callback egest, void *context) {
-    cobs_encoder_parameters _p;
-    if (!params) {
-        _p = COBS_ENC_PARAMS_DEFAULT;
-        params = &_p;
-    }
+struct cobs_encoder_handle *cobs_encoder_new(cobs_encoder_parameters params, cobs_encoder_egest_callback egest, void *context) {
     struct cobs_encoder_handle *handle = malloc(sizeof(*handle));
     if (!handle) return NULL;
     handle->ok = true;
-    handle->delimiter = params->delimiter;
-    handle->append_delimiter = params->append_delimiter;
+    handle->delimiter = params.delimiter;
+    handle->append_delimiter = params.append_delimiter;
     handle->egest = egest;
     handle->context = context;
     handle->flip = true; // to behave correctly in case of null input
@@ -64,8 +59,6 @@ enum cobs_encoder_status cobs_encoder_ingest(struct cobs_encoder_handle *handle,
 }
 
 enum cobs_encoder_status cobs_encoder_release(struct cobs_encoder_handle *handle, struct cobs_encoder_statistics *stats) {
-    if (!handle->ok)
-        return COBS_ENCODER_STATUS_EGESTION_ERROR;
     if (handle->ok && !handle->flip) {
         // There is remaining output to be egested.
         size_t n_egest = ++handle->buf[0];

@@ -57,7 +57,7 @@ void check(uint8_t *_unencoded, size_t unencoded_len, uint8_t *_encoded, size_t 
             struct encoder_context ctx = { .len=0 };
             cobs_encoder_parameters params = COBS_ENC_PARAMS_DEFAULT;
             params.delimiter = delimiter;
-            COBS_ENC *encoder = cobs_encoder_new(&params, encoder_egest, &ctx);
+            COBS_ENC *encoder = cobs_encoder_new(params, encoder_egest, &ctx);
             CHECK(encoder);
             cobs_encoder_ingest(encoder, unencoded, unencoded_len);
             cobs_encoder_statistics stats;
@@ -78,7 +78,7 @@ void check(uint8_t *_unencoded, size_t unencoded_len, uint8_t *_encoded, size_t 
             params.delimiter = delimiter;
             params.append_delimiter = false;
             struct encoder_context ctx = { .len=0 };
-            COBS_ENC *encoder = cobs_encoder_new(&params, encoder_egest, &ctx);
+            COBS_ENC *encoder = cobs_encoder_new(params, encoder_egest, &ctx);
             CHECK(encoder);
             cobs_encoder_ingest(encoder, unencoded, unencoded_len);
             cobs_encoder_statistics stats;

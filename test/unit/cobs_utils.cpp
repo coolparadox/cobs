@@ -1,8 +1,9 @@
-#include <CppUTest/TestHarness.h>
-
 extern "C" {
 #include "cobs_encoder_utils.h"
 }
+
+#include <CppUTest/TestHarness.h>
+#include <unistd.h>
 
 TEST_GROUP(Utils)
 {
@@ -19,15 +20,170 @@ uint8_t encoded[] = { 4,
     'L', 'A', 'Z', 'Y',   4, 'D', 'O', 'G', ' ',
 };
 
-TEST(Utils, Encode_Memory_Memory_1)
+TEST(Utils, Encoder_Encodes_From_Memory_To_Memory_With_Delimiter)
 {
     uint8_t buf[sizeof(encoded)];
-    cobs_encoder_parameters params = { .delimiter=' ', .append_delimiter=true, };
     cobs_encoder_statistics stats;
-    cobs_encoder_status status = cobs_encode_m_m(&params, unencoded, sizeof(unencoded), buf, sizeof(buf), &stats);
+    cobs_encoder_status status = cobs_encode_m_m(
+            { .delimiter=' ', .append_delimiter=true, },
+            unencoded, sizeof(unencoded),
+            buf, sizeof(buf), &stats);
     CHECK_EQUAL(COBS_ENCODER_STATUS_OK, status);
     CHECK_EQUAL(sizeof(unencoded), stats.ingestion.n_octets);
     CHECK_EQUAL(sizeof(encoded), stats.egestion.n_octets);
     MEMCMP_EQUAL(encoded, buf, sizeof(encoded));
+}
+
+TEST(Utils, Encoder_Encodes_From_Memory_To_Memory_Without_Delimiter)
+{
+    uint8_t buf[sizeof(encoded)];
+    cobs_encoder_statistics stats;
+    cobs_encoder_status status = cobs_encode_m_m(
+            { .delimiter=' ', .append_delimiter=false, },
+            unencoded, sizeof(unencoded),
+            buf, sizeof(buf), &stats);
+    CHECK_EQUAL(COBS_ENCODER_STATUS_OK, status);
+    CHECK_EQUAL(sizeof(unencoded), stats.ingestion.n_octets);
+    CHECK_EQUAL(sizeof(encoded)-1, stats.egestion.n_octets);
+    MEMCMP_EQUAL(encoded, buf, sizeof(encoded)-1);
+}
+
+TEST(Utils, Encoder_Detects_Output_Buffer_Overflow)
+{
+    uint8_t buf[sizeof(encoded)/2];
+    cobs_encoder_statistics stats;
+    cobs_encoder_status status = cobs_encode_m_m(
+            { .delimiter=' ', .append_delimiter=true, },
+            unencoded, sizeof(unencoded),
+            buf, sizeof(buf), &stats);
+    CHECK_EQUAL(COBS_ENCODER_STATUS_EGESTION_ERROR, status);
+    CHECK_EQUAL(sizeof(buf), stats.egestion.n_octets);
+    MEMCMP_EQUAL(encoded, buf, sizeof(buf));
+}
+
+TEST(Utils, Encoder_Encodes_From_Memory_To_Stream)
+{
+    int ret;
+    int output[2]; ret = pipe(output); CHECK_EQUAL(0, ret);
+    int feedback[2]; ret = pipe(feedback); CHECK_EQUAL(0, ret);
+    pid_t pid = fork(); if (pid == 0) {
+        bool ok = true;
+        if (close(output[1]) || close(feedback[0]))
+            goto Encoder_Encodes_From_Memory_To_Stream_Fork_Fail;
+        uint8_t c;
+        for (size_t i = 0; i != sizeof(encoded); ++i) {
+            ssize_t n = read(output[0], &c, 1);
+            if (n != 1 || c != encoded[i])
+                goto Encoder_Encodes_From_Memory_To_Stream_Fork_Fail;
+        }
+        if (read(output[0], &c, 1) != 0)
+            goto Encoder_Encodes_From_Memory_To_Stream_Fork_Fail;
+        goto Encoder_Encodes_From_Memory_To_Stream_Fork_Success;
+Encoder_Encodes_From_Memory_To_Stream_Fork_Fail:
+        ok = false;
+Encoder_Encodes_From_Memory_To_Stream_Fork_Success:
+        ssize_t n = write(feedback[1], &ok, sizeof(bool));
+        close(feedback[1]);
+        _exit(0);
+    }
+    CHECK(pid > 0);
+    ret = close(output[0]); CHECK_EQUAL(0, ret);
+    ret = close(feedback[1]); CHECK_EQUAL(0, ret);
+    FILE *fout = fdopen(output[1], "w"); CHECK(fout);
+    cobs_encoder_statistics stats;
+    cobs_encoder_status status = cobs_encode_m_s(
+            { .delimiter=' ', .append_delimiter=true, },
+            unencoded, sizeof(unencoded),
+            fout, &stats);
+    ret = fclose(fout); CHECK_EQUAL(0, ret);
+    CHECK_EQUAL(COBS_ENCODER_STATUS_OK, status);
+    CHECK_EQUAL(sizeof(unencoded), stats.ingestion.n_octets);
+    CHECK_EQUAL(sizeof(encoded), stats.egestion.n_octets);
+    bool ok; ssize_t n = read(feedback[0], &ok, sizeof(bool)); CHECK_EQUAL(sizeof(bool), n);
+    CHECK(ok);
+}
+
+TEST(Utils, Encoder_Encodes_From_Stream_To_Memory)
+{
+    int ret;
+    int input[2]; ret = pipe(input); CHECK_EQUAL(0, ret);
+    pid_t pid = fork(); if (pid == 0) {
+        close(input[0]);
+        size_t len = sizeof(unencoded);
+        while (len) {
+            ssize_t n = write(input[1], &unencoded[sizeof(unencoded) - len], len);
+            if (n < 1) _exit(1);
+            len -= n;
+        }
+        close(input[1]);
+        _exit(0);
+    }
+    CHECK(pid > 0);
+    ret = close(input[1]); CHECK_EQUAL(0, ret);
+    FILE *fin = fdopen(input[0], "r"); CHECK(fin);
+    uint8_t buf[sizeof(encoded)];
+    cobs_encoder_statistics stats;
+    cobs_encoder_status status = cobs_encode_s_m(
+            { .delimiter=' ', .append_delimiter=true, },
+            fin, buf, sizeof(buf), &stats);
+    CHECK_EQUAL(COBS_ENCODER_STATUS_OK, status);
+    CHECK_EQUAL(sizeof(unencoded), stats.ingestion.n_octets);
+    CHECK_EQUAL(sizeof(encoded), stats.egestion.n_octets);
+    MEMCMP_EQUAL(encoded, buf, sizeof(encoded));
+}
+
+TEST(Utils, Encoder_Encodes_From_Stream_To_Stream)
+{
+    int ret;
+    int input[2]; ret = pipe(input); CHECK_EQUAL(0, ret);
+    pid_t pid = fork(); if (pid == 0) {
+        close(input[0]);
+        size_t len = sizeof(unencoded);
+        while (len) {
+            ssize_t n = write(input[1], &unencoded[sizeof(unencoded) - len], len);
+            if (n < 1) _exit(1);
+            len -= n;
+        }
+        close(input[1]);
+        _exit(0);
+    }
+    CHECK(pid > 0);
+    ret = close(input[1]); CHECK_EQUAL(0, ret);
+    FILE *fin = fdopen(input[0], "r"); CHECK(fin);
+    int output[2]; ret = pipe(output); CHECK_EQUAL(0, ret);
+    int feedback[2]; ret = pipe(feedback); CHECK_EQUAL(0, ret);
+    pid = fork(); if (pid == 0) {
+        bool ok = true;
+        if (close(output[1]) || close(feedback[0]))
+            goto Encoder_Encodes_From_Stream_To_Stream_Fork_Fail;
+        uint8_t c;
+        for (size_t i = 0; i != sizeof(encoded); ++i) {
+            ssize_t n = read(output[0], &c, 1);
+            if (n != 1 || c != encoded[i])
+                goto Encoder_Encodes_From_Stream_To_Stream_Fork_Fail;
+        }
+        if (read(output[0], &c, 1) != 0)
+            goto Encoder_Encodes_From_Stream_To_Stream_Fork_Fail;
+        goto Encoder_Encodes_From_Stream_To_Stream_Fork_Success;
+Encoder_Encodes_From_Stream_To_Stream_Fork_Fail:
+        ok = false;
+Encoder_Encodes_From_Stream_To_Stream_Fork_Success:
+        ssize_t n = write(feedback[1], &ok, sizeof(bool));
+        close(feedback[1]);
+        _exit(0);
+    }
+    ret = close(output[0]); CHECK_EQUAL(0, ret);
+    ret = close(feedback[1]); CHECK_EQUAL(0, ret);
+    FILE *fout = fdopen(output[1], "w"); CHECK(fout);
+    cobs_encoder_statistics stats;
+    cobs_encoder_status status = cobs_encode_s_s(
+            { .delimiter=' ', .append_delimiter=true, },
+            fin, fout, &stats);
+    ret = fclose(fout); CHECK_EQUAL(0, ret);
+    CHECK_EQUAL(COBS_ENCODER_STATUS_OK, status);
+    CHECK_EQUAL(sizeof(unencoded), stats.ingestion.n_octets);
+    CHECK_EQUAL(sizeof(encoded), stats.egestion.n_octets);
+    bool ok; ssize_t n = read(feedback[0], &ok, sizeof(bool)); CHECK_EQUAL(sizeof(bool), n);
+    CHECK(ok);
 }
 

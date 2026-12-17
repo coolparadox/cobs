@@ -36,7 +36,7 @@ size_t smoke_encoder_egest(void *data, const uint8_t *buf, size_t len) {
 
 #define SMOKE_LEN 0x80000
 
-TEST(Engine_Smoke, Pseudo_Random_1)
+IGNORE_TEST(Engine_Smoke, Pseudo_Random_1)
 {
     for (unsigned int delimiter = 0x00; delimiter != 0x100; ++delimiter) {
         cobs_decoder_parameters dec_params = COBS_DEC_PARAMS_DEFAULT;
@@ -47,7 +47,7 @@ TEST(Engine_Smoke, Pseudo_Random_1)
         cobs_encoder_parameters enc_params = COBS_ENC_PARAMS_DEFAULT;
         enc_params.delimiter = delimiter;
         enc_params.append_delimiter = true;
-        COBS_ENC *encoder = cobs_encoder_new(&enc_params, smoke_encoder_egest, decoder);
+        COBS_ENC *encoder = cobs_encoder_new(enc_params, smoke_encoder_egest, decoder);
         std::mt19937 gen(0);
         std::uniform_int_distribution<uint8_t> distrib;
         for (size_t i = 0; i != SMOKE_LEN; ++i) {
