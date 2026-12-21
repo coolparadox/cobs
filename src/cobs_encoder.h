@@ -23,11 +23,11 @@ typedef struct cobs_encoder_parameters cobs_encoder_parameters;
 /**
  * Prototype of a function that receives chunks of COBS encoded data.
  * @param context The value provided as context when the encoder was created. See: cobs_encoder_new().
- * @param output The next chunk of encoded data.
- * @param len Amount of valid octets in output.
- * @return len if the output has been successfully handled; any other value otherwise.
+ * @param chunk The next piece of encoded data.
+ * @param len Amount of valid octets in chunk.
+ * @return Amount of chunk octets handled.
  */
-typedef size_t (*cobs_encoder_egest_callback)(void *context, const uint8_t *output, size_t len);
+typedef size_t (*cobs_encoder_egest_callback)(void *context, const uint8_t *chunk, size_t len);
 
 /**
  * A handle to a COBS encoder.
@@ -49,7 +49,7 @@ COBS_ENC *cobs_encoder_new(cobs_encoder_parameters params, cobs_encoder_egest_ca
 enum cobs_encoder_status {
     COBS_ENCODER_STATUS_OK, // no errors
     COBS_ENCODER_STATUS_INGESTION_ERROR, /// input is not available
-    COBS_ENCODER_STATUS_EGESTION_ERROR, /// egest call failed
+    COBS_ENCODER_STATUS_EGESTION_ERROR, /// egest callbacks were not able to handle all output
 };
 typedef enum cobs_encoder_status cobs_encoder_status;
 
