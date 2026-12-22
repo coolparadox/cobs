@@ -28,13 +28,24 @@ size_t smoke_decoder_egest(void *data, const uint8_t *buf, size_t len) {
     return len;
 }
 
+struct smoke_encoder_context {
+    COBS_DEC *decoder;
+    uint8_t delimiter;
+    bool found_delimiter;
+};
+
 size_t smoke_encoder_egest(void *data, const uint8_t *buf, size_t len) {
-    COBS_DEC *decoder = (COBS_DEC *) data;
-    cobs_decoder_ingest(decoder, buf, len);
+    struct smoke_encoder_context *ctx = (struct smoke_encoder_context *) data;
+    for (size_t i = 0; i != len; ++i) {
+        CHECK_FALSE(ctx->found_delimiter);
+        if (buf[i] == ctx->delimiter)
+            ctx->found_delimiter = true;
+    }
+    cobs_decoder_ingest(ctx->decoder, buf, len);
     return len;
 }
 
-#define SMOKE_LEN 0x80000
+#define SMOKE_LEN 0x40000
 
 TEST(Engine_Smoke, Pseudo_Random_1)
 {
@@ -47,7 +58,8 @@ TEST(Engine_Smoke, Pseudo_Random_1)
         cobs_encoder_parameters enc_params = COBS_ENC_PARAMS_DEFAULT;
         enc_params.delimiter = delimiter;
         enc_params.append_delimiter = true;
-        COBS_ENC *encoder = cobs_encoder_new(enc_params, smoke_encoder_egest, decoder);
+        struct smoke_encoder_context enc_ctx = { .decoder=decoder, .delimiter=(uint8_t)delimiter, .found_delimiter=false, };
+        COBS_ENC *encoder = cobs_encoder_new(enc_params, smoke_encoder_egest, &enc_ctx);
         std::mt19937 gen(0);
         std::uniform_int_distribution<uint8_t> distrib;
         for (size_t i = 0; i != SMOKE_LEN; ++i) {

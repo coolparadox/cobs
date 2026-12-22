@@ -6,7 +6,7 @@
 #include <stdio.h>
 
 /**
- * Wrapper around COBS_ENC that consumes the input from a memory buffer.
+ * Encode from a memory buffer.
  * @param params Encoding parameters.
  * @param egest Callback function that receives the encoded data as it gets produced.
  * @param context Arbitrary value to be provided to the egest callback.
@@ -17,7 +17,7 @@
 cobs_encoder_status cobs_encode_m(cobs_encoder_parameters params, cobs_encoder_egest_callback egest, void *context, const uint8_t *input, size_t ilen, cobs_encoder_statistics *stats);
 
 /**
- * Wrapper around COBS_ENC that consumes the input from a stream.
+ * Encode from a stream.
  * @param params Encoding parameters.
  * @param egest Callback function that receives the encoded data as it gets produced.
  * @param context Arbitrary value to be provided to the egest callback.
@@ -27,7 +27,7 @@ cobs_encoder_status cobs_encode_m(cobs_encoder_parameters params, cobs_encoder_e
 cobs_encoder_status cobs_encode_s(cobs_encoder_parameters params, cobs_encoder_egest_callback egest, void *context, FILE *input, cobs_encoder_statistics *stats);
 
 /**
- * Wrapper around cobs_encode_egest that consumes from a memory buffer and produces to a memory buffer.
+ * Encode from a memory buffer to a memory buffer.
  * @param params Encoding parameters.
  * @param input The unencoded data.
  * @param ilen Amount of octets to be encoded.
@@ -38,7 +38,7 @@ cobs_encoder_status cobs_encode_s(cobs_encoder_parameters params, cobs_encoder_e
 cobs_encoder_status cobs_encode_m_m(cobs_encoder_parameters params, const uint8_t *input, size_t ilen, uint8_t *output, size_t olen, cobs_encoder_statistics *stats);
 
 /**
- * Wrapper around cobs_encode_egest that consumes from a memory buffer and produces to a stream.
+ * Encode from a memory buffer to a stream.
  * @param params Encoding parameters.
  * @param input The unencoded data.
  * @param ilen Amount of octets to be encoded.
@@ -48,7 +48,7 @@ cobs_encoder_status cobs_encode_m_m(cobs_encoder_parameters params, const uint8_
 cobs_encoder_status cobs_encode_m_s(cobs_encoder_parameters params, const uint8_t *input, size_t ilen, FILE *output, cobs_encoder_statistics *stats);
 
 /**
- * Wrapper around cobs_encode_egest that consumes from a stream and produces to a memory buffer.
+ * Encode from a stream to a memory buffer.
  * @param params Encoding parameters.
  * @param input An open stream suitable for reading.
  * @param output Buffer that receives the encoded data.
@@ -58,7 +58,7 @@ cobs_encoder_status cobs_encode_m_s(cobs_encoder_parameters params, const uint8_
 cobs_encoder_status cobs_encode_s_m(cobs_encoder_parameters params, FILE *input, uint8_t *output, size_t olen, cobs_encoder_statistics *stats);
 
 /**
- * Wrapper around cobs_encode_egest that consumes from a stream and produces to a stream.
+ * Encode from a stream to a stream.
  * @param params Encoding parameters.
  * @param input An open stream suitable for reading.
  * @param output An open stream suitable for writing.

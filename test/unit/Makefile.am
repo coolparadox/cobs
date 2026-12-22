@@ -8,7 +8,7 @@ unit_tests_CPPFLAGS = \
 unit_tests_LDADD = -lCppUTest -lCppUTestExt
 unit_tests_SOURCES = \
   ../../src/cobs_encoder.c ../../src/cobs_encoder_utils.c \
-  ../../src/cobs_decoder.c \
+  ../../src/cobs_decoder.c ../../src/cobs_decoder_utils.c \
   unit_tests.cpp \
   cobs_engine.cpp \
   cobs_utils.cpp \
